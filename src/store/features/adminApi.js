@@ -94,8 +94,17 @@ export const adminApi = createApi({
       transformResponse: (res) => res.data,
     }),
     getAnalyticsArtistDetail: builder.query({
-      query: (id) => `/admin/analytics/artists/${id}`,
-      providesTags: ['Artists', 'AdminMedia'],
+      query: (arg) => {
+        const artistId = typeof arg === 'object' ? arg?.id : arg;
+        const win = typeof arg === 'object' ? arg?.window : undefined;
+        return `/admin/analytics/artists/${artistId}${win ? `?window=${win}` : ''}`;
+      },
+      providesTags: ['Artists', 'AdminMedia', 'Orders'],
+      transformResponse: (res) => res.data,
+    }),
+    getAnalyticsRadio: builder.query({
+      query: ({ window = '28d' } = {}) => `/admin/analytics/radio?window=${window}`,
+      providesTags: ['RadioStations'],
       transformResponse: (res) => res.data,
     }),
     getAnalyticsMediaDetail: builder.query({
@@ -721,6 +730,7 @@ export const {
   useGetAnalyticsMediaQuery,
   useGetAnalyticsArtistsQuery,
   useGetAnalyticsArtistDetailQuery,
+  useGetAnalyticsRadioQuery,
   useGetAnalyticsMediaDetailQuery,
   useGetAnalyticsAudienceQuery,
   useGetAnalyticsCommerceQuery,

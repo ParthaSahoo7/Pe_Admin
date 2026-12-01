@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, TrendingUp, Film, Users, DollarSign, ShieldCheck, Download, RefreshCw } from 'lucide-react';
+import { BarChart3, TrendingUp, Film, Users, DollarSign, ShieldCheck, Radio, Download, RefreshCw } from 'lucide-react';
 import { toast } from 'react-toastify';
 import {
   useGetAnalyticsOverviewQuery,
   useGetAnalyticsMediaQuery,
   useGetAnalyticsArtistsQuery,
+  useGetAnalyticsRadioQuery,
   useGetAnalyticsMediaDetailQuery,
   useGetAnalyticsAudienceQuery,
   useGetAnalyticsCommerceQuery,
@@ -13,6 +14,7 @@ import MediaPreviewModal from '../components/MediaPreviewModal';
 import OverviewTab from '../components/analytics/OverviewTab';
 import ContentTab from '../components/analytics/ContentTab';
 import ArtistsTab from '../components/analytics/ArtistsTab';
+import RadioAnalyticsTab from '../components/analytics/RadioAnalyticsTab';
 import AudienceTab from '../components/analytics/AudienceTab';
 import CommerceTab from '../components/analytics/CommerceTab';
 import { MediaDeepDiveModal, ArtistDeepDiveModal } from '../components/analytics/AnalyticsModals';
@@ -68,6 +70,10 @@ export default function Analytics() {
     page: artistPage,
     limit: 18,
   });
+  const radioQuery = useGetAnalyticsRadioQuery(
+    { window: timeWindow },
+    { pollingInterval: activeTab === 'radio' ? 15000 : 0 }
+  );
   const audienceQuery = useGetAnalyticsAudienceQuery({ window: timeWindow });
   const commerceQuery = useGetAnalyticsCommerceQuery({ window: timeWindow });
   const mediaDetailQuery = useGetAnalyticsMediaDetailQuery(inspectMediaId, {
@@ -78,6 +84,7 @@ export default function Analytics() {
     overviewQuery.isFetching ||
     mediaQuery.isFetching ||
     artistQuery.isFetching ||
+    radioQuery.isFetching ||
     audienceQuery.isFetching ||
     commerceQuery.isFetching;
 
@@ -85,6 +92,7 @@ export default function Analytics() {
     overviewQuery.refetch();
     mediaQuery.refetch();
     artistQuery.refetch();
+    radioQuery.refetch();
     audienceQuery.refetch();
     commerceQuery.refetch();
   };
@@ -113,6 +121,7 @@ export default function Analytics() {
     { id: 'overview', label: 'Platform Overview', icon: TrendingUp },
     { id: 'content', label: 'Content Performance', icon: Film, count: mediaQuery.data?.pagination?.total },
     { id: 'artists', label: 'Creators & Artists', icon: Users, count: artistQuery.data?.pagination?.total },
+    { id: 'radio', label: 'Radio & Stations', icon: Radio, count: radioQuery.data?.summary?.liveListenersNow },
     { id: 'audience', label: 'Audience & Funnel', icon: ShieldCheck },
     { id: 'commerce', label: 'Commerce & Revenue', icon: DollarSign },
   ];
@@ -263,6 +272,16 @@ export default function Analytics() {
         />
       )}
 
+      {activeTab === 'radio' && (
+        <RadioAnalyticsTab
+          radioData={radioQuery.data}
+          timeWindow={timeWindow}
+          isLoading={radioQuery.isLoading}
+          error={radioQuery.error}
+          onRetry={radioQuery.refetch}
+        />
+      )}
+
       {activeTab === 'audience' && (
         <AudienceTab
           audienceData={audienceQuery.data}
@@ -294,6 +313,7 @@ export default function Analytics() {
 
       <ArtistDeepDiveModal
         artist={inspectArtist}
+        timeWindow={timeWindow}
         onClose={() => setInspectArtist(null)}
         onSelectMedia={setInspectMediaId}
       />
