@@ -514,6 +514,10 @@ export const adminApi = createApi({
       providesTags: ['Broadcasts'],
       transformResponse: (res) => res.data,
     }),
+    getBroadcastDetails: builder.query({
+      query: (eventKey) => `/admin/broadcasts/${encodeURIComponent(eventKey)}/details`,
+      transformResponse: (res) => res.data,
+    }),
     sendBroadcast: builder.mutation({
       query: (data) => ({
         url: '/admin/broadcast',
@@ -710,6 +714,7 @@ export const {
   useGetPushStatsQuery,
   useEstimatePushReachMutation,
   useGetBroadcastsQuery,
+  useGetBroadcastDetailsQuery,
   useSendBroadcastMutation,
   useCancelBroadcastMutation,
   useGetAnalyticsOverviewQuery,

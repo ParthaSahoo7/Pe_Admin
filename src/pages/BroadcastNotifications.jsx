@@ -22,6 +22,8 @@ import {
   ShoppingBag,
   Compass,
   X,
+  BarChart3,
+  AlertTriangle,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import Loader from '../components/Loader';
@@ -30,6 +32,7 @@ import {
   useGetPushStatsQuery,
   useEstimatePushReachMutation,
   useGetBroadcastsQuery,
+  useGetBroadcastDetailsQuery,
   useSendBroadcastMutation,
   useCancelBroadcastMutation,
   useGetAdminArtistsQuery,
@@ -162,10 +165,21 @@ const BroadcastNotifications = () => {
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [catalogSearch, setCatalogSearch] = useState('');
   const [historySearch, setHistorySearch] = useState('');
+  const [historyStatusFilter, setHistoryStatusFilter] = useState('all');
+  const [selectedCampaignKey, setSelectedCampaignKey] = useState('');
   const [previewPlatform, setPreviewPlatform] = useState('android');
   const [previewExpanded, setPreviewExpanded] = useState(true);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+
+  const {
+    data: campaignDetails,
+    isFetching: isDetailsFetching,
+    error: campaignDetailsError,
+    refetch: refetchCampaignDetails,
+  } = useGetBroadcastDetailsQuery(selectedCampaignKey, {
+    skip: !selectedCampaignKey,
+  });
 
   const artistList = useMemo(() => (Array.isArray(artists) ? artists : []), [artists]);
   const mediaOptions = useMemo(() => (Array.isArray(mediaList) ? mediaList : []), [mediaList]);
@@ -211,18 +225,37 @@ const BroadcastNotifications = () => {
     );
   }, [productOptions, catalogSearch]);
 
+  const historySummary = useMemo(() => {
+    return campaignList.reduce(
+      (acc, c) => {
+        acc.total += 1;
+        if (c.status === 'scheduled') acc.scheduled += 1;
+        if (c.status === 'delivered') acc.delivered += 1;
+        if (c.status === 'failed') acc.failed += 1;
+        acc.totalDelivered += c.deliveredCount || 0;
+        acc.totalOpened += c.openedCount || 0;
+        return acc;
+      },
+      { total: 0, scheduled: 0, delivered: 0, failed: 0, totalDelivered: 0, totalOpened: 0 }
+    );
+  }, [campaignList]);
+
   const filteredCampaigns = useMemo(() => {
     const q = historySearch.trim().toLowerCase();
-    if (!q) return campaignList;
-    return campaignList.filter(
-      (c) =>
+    return campaignList.filter((c) => {
+      if (historyStatusFilter !== 'all' && c.status !== historyStatusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         c.title?.toLowerCase().includes(q) ||
         c.body?.toLowerCase().includes(q) ||
         c.subtitle?.toLowerCase().includes(q) ||
         c.segment?.toLowerCase().includes(q) ||
         c.eventKey?.toLowerCase().includes(q)
-    );
-  }, [campaignList, historySearch]);
+      );
+    });
+  }, [campaignList, historySearch, historyStatusFilter]);
 
   const handleRefresh = () => {
     refetchStats();
@@ -1074,20 +1107,48 @@ const BroadcastNotifications = () => {
 
       {/* Campaign Analytics History */}
       <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5 sm:p-6 min-w-0">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4">
           <div>
-            <h2 className="text-lg font-semibold font-lexend text-white">Campaign Analytics & Schedules</h2>
-            <p className="text-xs text-gray-400">Grouped delivery funnel & open rates per broadcast campaign</p>
+            <div className="flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-[#FF725E]" />
+              <h2 className="text-lg font-semibold font-lexend text-white">Campaign Analytics & Schedules</h2>
+            </div>
+            <p className="text-xs text-gray-400 mt-0.5">
+              Click any campaign row to inspect delivery funnel, platform breakdown, and recipient telemetry
+            </p>
           </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3 top-2.5" />
-            <input
-              type="text"
-              placeholder="Search campaigns..."
-              value={historySearch}
-              onChange={(e) => setHistorySearch(e.target.value)}
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#FF725E]"
-            />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { key: 'all', label: `All (${historySummary.total})` },
+                { key: 'scheduled', label: `Scheduled (${historySummary.scheduled})` },
+                { key: 'delivered', label: `Delivered (${historySummary.delivered})` },
+                { key: 'failed', label: `Failed (${historySummary.failed})` },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setHistoryStatusFilter(tab.key)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
+                    historyStatusFilter === tab.key
+                      ? 'bg-[#FF725E]/20 text-[#FF8675] border-[#FF725E]/50'
+                      : 'bg-gray-800/70 text-gray-400 border-gray-700 hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <div className="relative w-full sm:w-64">
+              <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                placeholder="Search title, segment, key..."
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+                className="w-full bg-gray-800 border border-gray-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#FF725E]"
+              />
+            </div>
           </div>
         </div>
 
@@ -1097,24 +1158,40 @@ const BroadcastNotifications = () => {
           <p className="text-gray-400 text-sm py-8 text-center">No broadcast campaigns found.</p>
         ) : (
           <div className="rounded-xl overflow-x-auto border border-gray-800">
-            <div className="min-w-[820px]">
+            <div className="min-w-[920px]">
               <div className="grid grid-cols-12 gap-3 px-4 py-3 bg-gray-800 border-b border-gray-700 text-xs font-medium text-gray-300">
                 <div className="col-span-4">Campaign & Artwork</div>
-                <div className="col-span-2">Audience</div>
+                <div className="col-span-2">Audience & Channel</div>
                 <div className="col-span-2">Status & Timing</div>
-                <div className="col-span-3">Funnel (Sent / Deliv / Open)</div>
+                <div className="col-span-3">Delivery & Open Funnel</div>
                 <div className="col-span-1 text-right">Actions</div>
               </div>
 
               <div className="divide-y divide-gray-800 text-xs">
                 {filteredCampaigns.map((item) => {
                   const schedDate = item.scheduledAt ? new Date(item.scheduledAt) : null;
+                  const createdDate = item.createdAt ? new Date(item.createdAt) : null;
                   const canCancel = item.status === 'scheduled' || item.status === 'queued' || (item.queuedCount || 0) > 0;
+                  const deliveryRate =
+                    item.deliveryRate !== undefined
+                      ? item.deliveryRate
+                      : item.sentCount > 0
+                      ? Math.min(100, Number((((item.deliveredCount || 0) / item.sentCount) * 100).toFixed(1)))
+                      : 0;
 
                   return (
                     <div
                       key={item._id || item.eventKey}
-                      className="grid grid-cols-12 gap-3 px-4 py-3.5 hover:bg-gray-800/50 transition-colors items-center"
+                      onClick={() => item.eventKey && setSelectedCampaignKey(item.eventKey)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if ((e.key === 'Enter' || e.key === ' ') && item.eventKey) {
+                          e.preventDefault();
+                          setSelectedCampaignKey(item.eventKey);
+                        }
+                      }}
+                      className="grid grid-cols-12 gap-3 px-4 py-3.5 hover:bg-gray-800/60 transition-colors items-center cursor-pointer text-left"
                     >
                       <div className="col-span-4 flex items-center gap-3 min-w-0">
                         {item.imageUrl ? (
@@ -1141,6 +1218,7 @@ const BroadcastNotifications = () => {
                             <p className="text-[10px] text-[#FF8675] font-semibold truncate">{item.subtitle}</p>
                           )}
                           <p className="text-gray-400 truncate text-[11px]">{item.body}</p>
+                          <p className="text-[10px] text-gray-500 font-mono truncate mt-0.5">{item.eventKey}</p>
                         </div>
                       </div>
 
@@ -1151,6 +1229,9 @@ const BroadcastNotifications = () => {
                         <p className="text-[10px] text-gray-500 capitalize">
                           {item.category} · {item.platform || 'all'}
                         </p>
+                        {item.ctaLabel && (
+                          <p className="text-[10px] text-amber-300/80 truncate">CTA: {item.ctaLabel}</p>
+                        )}
                       </div>
 
                       <div className="col-span-2 flex flex-col gap-1 items-start">
@@ -1158,19 +1239,41 @@ const BroadcastNotifications = () => {
                           {item.status}
                         </span>
                         {schedDate && (
-                          <span className="text-[10px] text-gray-400">
+                          <span className="text-[10px] text-gray-400 flex items-center gap-1">
+                            <Calendar className="w-3 h-3 text-gray-500" />
                             {schedDate.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        )}
+                        {!schedDate && createdDate && (
+                          <span className="text-[10px] text-gray-400 flex items-center gap-1">
+                            <Clock className="w-3 h-3 text-gray-500" />
+                            {createdDate.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                           </span>
                         )}
                       </div>
 
-                      <div className="col-span-3 space-y-1">
-                        <div className="flex items-center gap-2 text-[11px]">
-                          <span className="text-gray-300">{item.sentCount ?? 0} sent</span>
-                          <span className="text-emerald-400">{item.deliveredCount ?? 0} ok</span>
-                          {(item.failedCount || 0) > 0 && (
-                            <span className="text-red-400">{item.failedCount} err</span>
+                      <div className="col-span-3 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+                          <span className="text-gray-300">{item.targetedCount ?? item.sentCount ?? 0} target</span>
+                          <span className="text-blue-300">{item.sentCount ?? 0} sent</span>
+                          <span className="text-emerald-400">{item.deliveredCount ?? 0} deliv</span>
+                          {(item.queuedCount || 0) > 0 && (
+                            <span className="text-amber-300">{item.queuedCount} queued</span>
                           )}
+                          {(item.failedCount || 0) > 0 && (
+                            <span className="text-red-400">{item.failedCount} fail</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-emerald-500 rounded-full"
+                              style={{ width: `${Math.min(100, deliveryRate)}%` }}
+                            />
+                          </div>
+                          <span className="text-[10px] text-emerald-300 font-semibold whitespace-nowrap w-20 text-right">
+                            Deliv {deliveryRate}%
+                          </span>
                         </div>
                         <div className="flex items-center gap-2">
                           <div className="flex-1 h-1.5 bg-gray-800 rounded-full overflow-hidden">
@@ -1179,16 +1282,29 @@ const BroadcastNotifications = () => {
                               style={{ width: `${Math.min(100, item.openRate || 0)}%` }}
                             />
                           </div>
-                          <span className="text-[10px] text-purple-300 font-semibold whitespace-nowrap">
-                            {item.openedCount ?? 0} ({item.openRate ?? 0}%)
+                          <span className="text-[10px] text-purple-300 font-semibold whitespace-nowrap w-20 text-right">
+                            Open {item.openedCount ?? 0} ({item.openRate ?? 0}%)
                           </span>
                         </div>
                       </div>
 
-                      <div className="col-span-1 text-right">
-                        {canCancel ? (
+                      <div className="col-span-1 flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (item.eventKey) setSelectedCampaignKey(item.eventKey);
+                          }}
+                          title="Inspect campaign analytics"
+                          className="p-1.5 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 transition-colors"
+                        >
+                          <BarChart3 className="w-3.5 h-3.5" />
+                        </button>
+                        {canCancel && (
                           <button
-                            onClick={async () => {
+                            type="button"
+                            onClick={async (e) => {
+                              e.stopPropagation();
                               try {
                                 await cancelBroadcast(item._id).unwrap();
                                 toast.info('Broadcast cancelled.');
@@ -1199,12 +1315,10 @@ const BroadcastNotifications = () => {
                               }
                             }}
                             title="Cancel scheduled/queued campaign"
-                            className="p-1.5 rounded bg-red-900/30 text-red-300 hover:bg-red-900/60 transition-colors"
+                            className="p-1.5 rounded bg-red-900/30 text-red-300 hover:bg-red-900/60 border border-red-900/50 transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
-                        ) : (
-                          <span className="text-[10px] text-gray-500">Done</span>
                         )}
                       </div>
                     </div>
@@ -1233,6 +1347,340 @@ const BroadcastNotifications = () => {
         variant="info"
         isLoading={isSending}
       />
+
+      {/* Campaign Analytics Drilldown Modal */}
+      {selectedCampaignKey && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+          onClick={() => setSelectedCampaignKey('')}
+        >
+          <div
+            className="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-gray-800 bg-gray-950/60">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <BarChart3 className="w-5 h-5 text-[#FF725E] flex-shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-semibold font-lexend text-white truncate">
+                    {campaignDetails?.campaign?.title || 'Campaign Analytics Drilldown'}
+                  </h3>
+                  <p className="text-[11px] text-gray-400 font-mono truncate">{selectedCampaignKey}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => refetchCampaignDetails()}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs text-gray-200 border border-gray-700"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isDetailsFetching ? 'animate-spin' : ''}`} />
+                  <span>Refresh</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCampaignKey('')}
+                  className="p-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700"
+                  title="Close details"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-5">
+              {isDetailsFetching && !campaignDetails ? (
+                <div className="py-12 flex justify-center">
+                  <Loader />
+                </div>
+              ) : campaignDetailsError ? (
+                <div className="rounded-xl bg-red-950/40 border border-red-800 p-4 text-sm text-red-200">
+                  Failed to load campaign details. Try refreshing or check that the backend is updated.
+                </div>
+              ) : campaignDetails ? (
+                <>
+                  {/* Campaign Summary Banner */}
+                  <div className="bg-gray-950/70 border border-gray-800 rounded-xl p-4 flex flex-col sm:flex-row gap-4 items-start">
+                    {campaignDetails.campaign?.imageUrl ? (
+                      <img
+                        src={campaignDetails.campaign.imageUrl}
+                        alt=""
+                        className="w-16 h-16 rounded-xl object-cover border border-gray-700 flex-shrink-0"
+                      />
+                    ) : (
+                      <div className="w-16 h-16 rounded-xl bg-gray-800 border border-gray-700 flex items-center justify-center flex-shrink-0">
+                        <Bell className="w-6 h-6 text-[#FF725E]" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded capitalize font-medium border text-[11px] ${getStatusBadge(
+                            campaignDetails.campaign?.status
+                          )}`}
+                        >
+                          {campaignDetails.campaign?.status}
+                        </span>
+                        {campaignDetails.campaign?.isTest && (
+                          <span className="px-2 py-0.5 rounded bg-purple-900/50 text-purple-300 border border-purple-700 text-[10px] font-bold">
+                            TEST CAMPAIGN
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 rounded bg-gray-800 border border-gray-700 text-[11px] text-gray-300 capitalize">
+                          {String(campaignDetails.campaign?.segment || 'all').replace(/_/g, ' ')}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-gray-800 border border-gray-700 text-[11px] text-gray-300 uppercase">
+                          {campaignDetails.campaign?.platform || 'all'}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-gray-800 border border-gray-700 text-[11px] text-gray-300 capitalize">
+                          {campaignDetails.campaign?.category || 'broadcast'}
+                        </span>
+                      </div>
+                      {campaignDetails.campaign?.subtitle && (
+                        <p className="text-xs font-semibold text-[#FF8675]">{campaignDetails.campaign.subtitle}</p>
+                      )}
+                      <p className="text-sm text-gray-200">{campaignDetails.campaign?.body}</p>
+                      <div className="flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-gray-400 pt-1">
+                        {campaignDetails.campaign?.ctaLabel && (
+                          <span>CTA: <strong className="text-white">{campaignDetails.campaign.ctaLabel}</strong></span>
+                        )}
+                        {campaignDetails.campaign?.data?.path && (
+                          <span>Route: <code className="text-amber-300">{campaignDetails.campaign.data.path}</code></span>
+                        )}
+                        {campaignDetails.campaign?.scheduledAt && (
+                          <span>Scheduled: {new Date(campaignDetails.campaign.scheduledAt).toLocaleString()}</span>
+                        )}
+                        {campaignDetails.campaign?.dispatchedAt && (
+                          <span>Dispatched: {new Date(campaignDetails.campaign.dispatchedAt).toLocaleString()}</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Funnel KPI Grid */}
+                  <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                    <div className="bg-gray-800/50 border border-gray-800 rounded-xl p-3.5">
+                      <div className="flex items-center justify-between text-xs text-gray-400">
+                        <span>Targeted</span>
+                        <Users className="w-3.5 h-3.5 text-gray-400" />
+                      </div>
+                      <p className="text-2xl font-bold text-white mt-1.5">
+                        {campaignDetails.metrics?.targetedCount ?? 0}
+                      </p>
+                      <p className="text-[11px] text-gray-500 mt-0.5">Eligible audience</p>
+                    </div>
+
+                    <div className="bg-gray-800/50 border border-gray-800 rounded-xl p-3.5">
+                      <div className="flex items-center justify-between text-xs text-gray-400">
+                        <span>Queued / Sent</span>
+                        <Send className="w-3.5 h-3.5 text-blue-400" />
+                      </div>
+                      <p className="text-2xl font-bold text-white mt-1.5">
+                        {campaignDetails.metrics?.sentCount ?? 0}
+                      </p>
+                      <p className="text-[11px] text-amber-300 mt-0.5">
+                        {campaignDetails.metrics?.queuedCount ?? 0} still in queue
+                      </p>
+                    </div>
+
+                    <div className="bg-gray-800/50 border border-gray-800 rounded-xl p-3.5">
+                      <div className="flex items-center justify-between text-xs text-gray-400">
+                        <span>Delivered</span>
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      </div>
+                      <p className="text-2xl font-bold text-emerald-300 mt-1.5">
+                        {campaignDetails.metrics?.deliveredCount ?? 0}
+                      </p>
+                      <p className="text-[11px] text-gray-400 mt-0.5">
+                        {campaignDetails.metrics?.confirmedDeliveredCount ?? 0} receipt OK ·{' '}
+                        {campaignDetails.metrics?.receiptPendingCount ?? 0} pending
+                      </p>
+                    </div>
+
+                    <div className="bg-gray-800/50 border border-gray-800 rounded-xl p-3.5">
+                      <div className="flex items-center justify-between text-xs text-gray-400">
+                        <span>Opened (CTR)</span>
+                        <MousePointerClick className="w-3.5 h-3.5 text-[#FF725E]" />
+                      </div>
+                      <p className="text-2xl font-bold text-purple-300 mt-1.5">
+                        {campaignDetails.metrics?.openedCount ?? 0}
+                      </p>
+                      <p className="text-[11px] text-purple-300/80 mt-0.5">
+                        {campaignDetails.metrics?.openRate ?? 0}% open rate
+                      </p>
+                    </div>
+
+                    <div className="bg-gray-800/50 border border-gray-800 rounded-xl p-3.5">
+                      <div className="flex items-center justify-between text-xs text-gray-400">
+                        <span>Failed</span>
+                        <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
+                      </div>
+                      <p className="text-2xl font-bold text-red-300 mt-1.5">
+                        {campaignDetails.metrics?.failedCount ?? 0}
+                      </p>
+                      <p className="text-[11px] text-gray-500 mt-0.5">
+                        {campaignDetails.metrics?.failureRate ?? 0}% error rate
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Funnel Progress & Platform Split */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="bg-gray-800/40 border border-gray-800 rounded-xl p-4 space-y-3">
+                      <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                        Conversion Funnel
+                      </h4>
+                      <div className="space-y-1.5">
+                        <div className="flex justify-between text-xs">
+                          <span className="text-gray-300">Delivery Rate (Delivered / Sent)</span>
+                          <span className="font-semibold text-emerald-300">
+                            {campaignDetails.metrics?.deliveryRate ?? 0}%
+                          </span>
+                        </div>
+                        <div className="h-2 bg-gray-800 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-500 rounded-full"
+                            style={{ width: `${Math.min(100, campaignDetails.metrics?.deliveryRate ?? 0)}%` }}
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <div className="flex justify-between text-xs">
+                          <span className="text-gray-300">Open Rate (Opened / Delivered)</span>
+                          <span className="font-semibold text-[#FF8675]">
+                            {campaignDetails.metrics?.openRate ?? 0}%
+                          </span>
+                        </div>
+                        <div className="h-2 bg-gray-800 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-[#FF725E] rounded-full"
+                            style={{ width: `${Math.min(100, campaignDetails.metrics?.openRate ?? 0)}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="bg-gray-800/40 border border-gray-800 rounded-xl p-4 space-y-3">
+                      <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                        Platform Breakdown
+                      </h4>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                        {['android', 'ios', 'unknown']
+                          .filter((plat) => plat !== 'unknown' || (campaignDetails.platformBreakdown?.unknown?.total || 0) > 0)
+                          .map((plat) => {
+                            const pStats = campaignDetails.platformBreakdown?.[plat] || {
+                              total: 0,
+                              delivered: 0,
+                              opened: 0,
+                              failed: 0,
+                            };
+                            return (
+                              <div key={plat} className="bg-gray-900 border border-gray-800 rounded-lg p-2.5">
+                                <div className="flex items-center gap-1.5 text-gray-300 font-semibold uppercase text-[11px]">
+                                  <Smartphone className="w-3.5 h-3.5 text-blue-400" />
+                                  <span>{plat}</span>
+                                </div>
+                                <p className="text-base font-bold text-white mt-1">{pStats.total} sent</p>
+                                <p className="text-[10px] text-emerald-400">{pStats.delivered} delivered</p>
+                                <p className="text-[10px] text-purple-300">{pStats.opened} opened</p>
+                                {pStats.failed > 0 && (
+                                  <p className="text-[10px] text-red-400">{pStats.failed} failed</p>
+                                )}
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Recipient Delivery Telemetry */}
+                  <div className="border border-gray-800 rounded-xl overflow-hidden">
+                    <div className="px-4 py-3 bg-gray-800/70 border-b border-gray-800 flex items-center justify-between">
+                      <h4 className="text-xs font-semibold text-gray-200">
+                        Recipient Delivery Telemetry ({campaignDetails.deliveries?.length ?? 0}
+                        {campaignDetails.truncated ? ' latest shown' : ''})
+                      </h4>
+                    </div>
+                    {!campaignDetails.deliveries?.length ? (
+                      <p className="text-xs text-gray-400 p-6 text-center">
+                        No push deliveries recorded yet (scheduled campaign or in-app inbox only).
+                      </p>
+                    ) : (
+                      <div className="overflow-x-auto max-h-72 overflow-y-auto">
+                        <table className="w-full text-left text-xs min-w-[680px]">
+                          <thead className="bg-gray-900 text-gray-400 border-b border-gray-800 sticky top-0">
+                            <tr>
+                              <th className="px-3 py-2 font-medium">Listener</th>
+                              <th className="px-3 py-2 font-medium">Device</th>
+                              <th className="px-3 py-2 font-medium">Status</th>
+                              <th className="px-3 py-2 font-medium">Opened</th>
+                              <th className="px-3 py-2 font-medium">Last Update</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-800">
+                            {campaignDetails.deliveries.map((row) => (
+                              <tr key={row._id} className="hover:bg-gray-800/40">
+                                <td className="px-3 py-2">
+                                  <p className="text-white font-medium">
+                                    {row.fullName || row.username || 'Listener'}
+                                  </p>
+                                  <p className="text-[11px] text-gray-400">{row.email || row.tokenPreview}</p>
+                                </td>
+                                <td className="px-3 py-2">
+                                  <span className="uppercase text-[10px] px-1.5 py-0.5 rounded bg-gray-800 border border-gray-700 text-gray-300">
+                                    {row.platform}
+                                  </span>
+                                  <p className="text-[11px] text-gray-400 mt-0.5">
+                                    {row.deviceName}
+                                    {row.appVersion ? ` · v${row.appVersion}` : ''}
+                                  </p>
+                                </td>
+                                <td className="px-3 py-2">
+                                  <span
+                                    className={`px-2 py-0.5 rounded capitalize border text-[10px] ${getStatusBadge(
+                                      row.status === 'receipt' ? 'queued' : row.status
+                                    )}`}
+                                  >
+                                    {row.status === 'receipt' ? 'ticket OK' : row.status}
+                                  </span>
+                                </td>
+                                <td className="px-3 py-2 text-[11px]">
+                                  {row.openedAt ? (
+                                    <span className="text-emerald-300">
+                                      {new Date(row.openedAt).toLocaleString([], {
+                                        month: 'short',
+                                        day: 'numeric',
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })}
+                                    </span>
+                                  ) : (
+                                    <span className="text-gray-500">Not opened</span>
+                                  )}
+                                </td>
+                                <td className="px-3 py-2 text-[11px] text-gray-400">
+                                  {row.sentAt
+                                    ? new Date(row.sentAt).toLocaleString([], {
+                                        month: 'short',
+                                        day: 'numeric',
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })
+                                    : '-'}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

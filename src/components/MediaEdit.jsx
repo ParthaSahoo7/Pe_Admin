@@ -129,6 +129,7 @@ export default function MediaEdit({ mediaId, onTabChange, onSubmit }) {
       setCheckboxes({
         confirm: Boolean(media.isPublished),
         publicize: media.isActive !== false,
+        downloadEnabled: media.downloadEnabled !== false,
       });
 
       if (media.thumbnailUrl) {
@@ -242,6 +243,7 @@ export default function MediaEdit({ mediaId, onTabChange, onSubmit }) {
           : [],
         isPublished: checkboxes.confirm,
         isActive: checkboxes.publicize,
+        downloadEnabled: checkboxes.downloadEnabled,
         captionsUrl: formData.captionsUrl?.trim() || undefined,
         lyricsText: formData.lyricsText !== undefined ? formData.lyricsText : undefined,
       };
@@ -581,6 +583,18 @@ export default function MediaEdit({ mediaId, onTabChange, onSubmit }) {
               />
               <label htmlFor="activeStatus" className="text-xs sm:text-sm text-gray-200 cursor-pointer">
                 Active Content (enable streaming & availability)
+              </label>
+            </div>
+            <div className="flex items-center gap-3">
+              <input
+                type="checkbox"
+                id="downloadEnabledStatus"
+                checked={checkboxes.downloadEnabled !== false}
+                onChange={() => handleCheckboxChange("downloadEnabled")}
+                className="w-4 h-4 accent-[#FF725E] bg-gray-800 border-gray-700 rounded"
+              />
+              <label htmlFor="downloadEnabledStatus" className="text-xs sm:text-sm text-gray-200 cursor-pointer">
+                Allow Offline Downloads (for Platinum &amp; Diamond subscribers)
               </label>
             </div>
           </div>

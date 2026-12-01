@@ -110,6 +110,7 @@ export default function MediaUpload() {
     tags: [],
     visibility: "public",
     isPremium: false,
+    downloadEnabled: true,
     originalContent: true,
     allowPromotion: true,
     captionsUrl: "",
@@ -540,6 +541,7 @@ export default function MediaUpload() {
           tags: formData.tags,
           visibility: targetVisibility,
           isPremium: formData.isPremium,
+          downloadEnabled: formData.downloadEnabled,
           thumbnailKey,
           originalContent: formData.originalContent,
           allowPromotion: formData.allowPromotion,
@@ -568,6 +570,7 @@ export default function MediaUpload() {
         tags: [],
         visibility: "public",
         isPremium: false,
+        downloadEnabled: true,
         originalContent: true,
         allowPromotion: true,
         captionsUrl: "",
@@ -1159,6 +1162,15 @@ export default function MediaUpload() {
                 ? "Restricted to active paid subscribers."
                 : "Accessible to both free listeners and paid subscribers."}
             </p>
+            <label className="mt-3 flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(formData.downloadEnabled)}
+                onChange={(e) => handleInputChange("downloadEnabled", e.target.checked)}
+                className="w-4 h-4 accent-[#FF725E]"
+              />
+              <span>Allow Offline Downloads (Platinum &amp; Diamond Members)</span>
+            </label>
           </div>
         </div>
 
