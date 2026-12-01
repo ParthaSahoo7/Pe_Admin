@@ -1,0 +1,737 @@
+import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+import { BASE_URL } from '../../constant';
+
+export const adminApi = createApi({
+  reducerPath: 'adminApi',
+  baseQuery: fetchBaseQuery({
+    baseUrl: BASE_URL,
+    prepareHeaders: (headers) => {
+      const token = localStorage.getItem('token');
+      if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
+      return headers;
+    },
+  }),
+  tagTypes: [
+    'Overview',
+    'Audit',
+    'Artists',
+    'Applications',
+    'AdminMedia',
+    'Plans',
+    'Products',
+    'Orders',
+    'Users',
+    'Playlists',
+    'PushStats',
+    'Broadcasts',
+    'HeroBanners',
+    'RadioStations',
+    'Coupons',
+  ],
+  endpoints: (builder) => ({
+    // Dashboard & Overview
+    getOverview: builder.query({
+      query: () => '/admin/overview',
+      providesTags: ['Overview'],
+      transformResponse: (res) => res.data,
+    }),
+    getAuditLogs: builder.query({
+      query: (params = {}) => {
+        if (!params || typeof params !== 'object') return '/admin/audit';
+        const sp = new URLSearchParams();
+        if (params.page) sp.append('page', params.page);
+        if (params.limit) sp.append('limit', params.limit);
+        if (params.action && params.action !== 'all') sp.append('action', params.action);
+        if (params.targetType && params.targetType !== 'all') sp.append('targetType', params.targetType);
+        if (params.search) sp.append('search', params.search);
+        if (params.startDate) sp.append('startDate', params.startDate);
+        if (params.endDate) sp.append('endDate', params.endDate);
+        const qs = sp.toString();
+        return `/admin/audit${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['Audit'],
+      transformResponse: (res) => res.data,
+    }),
+
+    // YouTube Studio / Spotify Grade Analytics Engine
+    getAnalyticsOverview: builder.query({
+      query: ({ window = '28d' } = {}) => `/admin/analytics/overview?window=${window}`,
+      providesTags: ['Overview', 'AdminMedia', 'Orders', 'Users'],
+      transformResponse: (res) => res.data,
+    }),
+    getAnalyticsMedia: builder.query({
+      query: (params = {}) => {
+        const sp = new URLSearchParams();
+        if (params.window) sp.append('window', params.window);
+        if (params.search) sp.append('search', params.search);
+        if (params.type && params.type !== 'all') sp.append('type', params.type);
+        if (params.visibility && params.visibility !== 'all') sp.append('visibility', params.visibility);
+        if (params.sortBy) sp.append('sortBy', params.sortBy);
+        if (params.sortOrder) sp.append('sortOrder', params.sortOrder);
+        if (params.page) sp.append('page', params.page);
+        if (params.limit) sp.append('limit', params.limit);
+        const qs = sp.toString();
+        return `/admin/analytics/media${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['AdminMedia'],
+      transformResponse: (res) => res.data,
+    }),
+    getAnalyticsArtists: builder.query({
+      query: (params = {}) => {
+        const sp = new URLSearchParams();
+        if (params.window) sp.append('window', params.window);
+        if (params.search) sp.append('search', params.search);
+        if (params.sortBy) sp.append('sortBy', params.sortBy);
+        if (params.sortOrder) sp.append('sortOrder', params.sortOrder);
+        if (params.page) sp.append('page', params.page);
+        if (params.limit) sp.append('limit', params.limit);
+        const qs = sp.toString();
+        return `/admin/analytics/artists${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['Artists', 'AdminMedia'],
+      transformResponse: (res) => res.data,
+    }),
+    getAnalyticsArtistDetail: builder.query({
+      query: (id) => `/admin/analytics/artists/${id}`,
+      providesTags: ['Artists', 'AdminMedia'],
+      transformResponse: (res) => res.data,
+    }),
+    getAnalyticsMediaDetail: builder.query({
+      query: (id) => `/admin/analytics/media/${id}`,
+      providesTags: ['AdminMedia'],
+      transformResponse: (res) => res.data,
+    }),
+    getAnalyticsAudience: builder.query({
+      query: ({ window = '28d' } = {}) => `/admin/analytics/audience?window=${window}`,
+      providesTags: ['Users', 'Plans'],
+      transformResponse: (res) => res.data,
+    }),
+    getAnalyticsCommerce: builder.query({
+      query: ({ window = '28d' } = {}) => `/admin/analytics/commerce?window=${window}`,
+      providesTags: ['Orders', 'Coupons', 'Plans'],
+      transformResponse: (res) => res.data,
+    }),
+
+    // Artists Management
+    getAdminArtists: builder.query({
+      query: () => '/admin/artists',
+      providesTags: ['Artists'],
+      transformResponse: (res) => res.data,
+    }),
+    getAllArtists: builder.query({
+      query: () => '/artist',
+      providesTags: ['Artists'],
+      transformResponse: (res) => res.data,
+    }),
+    createArtist: builder.mutation({
+      query: (data) => ({
+        url: '/artist',
+        method: 'POST',
+        body: data,
+      }),
+      invalidatesTags: ['Artists', 'Overview'],
+    }),
+    updateArtist: builder.mutation({
+      query: ({ id, ...data }) => ({
+        url: `/admin/artists/${id}`,
+        method: 'PATCH',
+        body: data,
+      }),
+      invalidatesTags: ['Artists', 'Overview'],
+    }),
+    deleteArtist: builder.mutation({
+      query: (id) => ({
+        url: `/admin/artists/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Artists', 'Overview'],
+    }),
+    suspendArtist: builder.mutation({
+      query: ({ id, note }) => ({
+        url: `/admin/artists/${id}/suspend`,
+        method: 'POST',
+        body: { note },
+      }),
+      invalidatesTags: ['Artists', 'Overview', 'AdminMedia'],
+    }),
+    activateArtist: builder.mutation({
+      query: (id) => ({
+        url: `/admin/artists/${id}/activate`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Artists', 'Overview', 'AdminMedia'],
+    }),
+    linkArtistOwner: builder.mutation({
+      query: ({ id, email, note }) => ({
+        url: `/admin/artists/${id}/link-owner`,
+        method: 'POST',
+        body: { email, note },
+      }),
+      invalidatesTags: ['Artists', 'Users'],
+    }),
+    getArtistAvatarPresignedUrl: builder.mutation({
+      query: ({ filename, contentType }) => ({
+        url: '/admin/artists/avatar-presigned',
+        method: 'POST',
+        body: { filename, contentType },
+      }),
+    }),
+
+    // Artist Verification Applications
+    getArtistApplications: builder.query({
+      query: (status = 'pending') => `/studio/applications?status=${status}`,
+      providesTags: ['Applications'],
+      transformResponse: (res) => res.data,
+    }),
+    reviewArtistApplication: builder.mutation({
+      query: ({ id, decision, revision, note }) => ({
+        url: `/studio/applications/${id}/review`,
+        method: 'POST',
+        body: { decision, revision, note },
+      }),
+      invalidatesTags: ['Applications', 'Artists', 'Overview'],
+    }),
+
+    // Media Moderation & Admin Media
+    getAdminMedia: builder.query({
+      query: (params = {}) => {
+        const queryParams = new URLSearchParams();
+        if (params.page) queryParams.set('page', params.page);
+        if (params.limit) queryParams.set('limit', params.limit);
+        if (params.status && params.status !== 'all') queryParams.set('status', params.status);
+        if (params.transcodingStatus && params.transcodingStatus !== 'all') {
+          queryParams.set('transcodingStatus', params.transcodingStatus);
+        }
+        if (params.type && params.type !== 'all') queryParams.set('type', params.type);
+        if (params.genre && params.genre !== 'all') queryParams.set('genre', params.genre);
+        if (params.isPremium !== undefined && params.isPremium !== 'all' && params.isPremium !== '') {
+          queryParams.set('isPremium', params.isPremium);
+        }
+        if (params.visibility && params.visibility !== 'all') {
+          queryParams.set('visibility', params.visibility);
+        }
+        if (params.search && params.search.trim()) queryParams.set('search', params.search.trim());
+        if (params.startDate) queryParams.set('startDate', params.startDate);
+        if (params.endDate) queryParams.set('endDate', params.endDate);
+        if (params.minDuration) queryParams.set('minDuration', params.minDuration);
+        if (params.maxDuration) queryParams.set('maxDuration', params.maxDuration);
+        if (params.sortBy) queryParams.set('sortBy', params.sortBy.toLowerCase());
+        const qs = queryParams.toString();
+        return `/admin/media${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['AdminMedia'],
+      transformResponse: (res) => {
+        const items = Array.isArray(res?.data) ? [...res.data] : [];
+        items.total = res?.total ?? items.length;
+        items.totalPages = res?.totalPages ?? 1;
+        items.page = res?.page ?? 1;
+        items.counts = res?.counts ?? {
+          all: items.length,
+          live: items.filter((x) => x.isPublished).length,
+          ready: items.filter((x) => !x.isPublished && x.transcodingStatus === 'completed').length,
+          transcoding: items.filter((x) => x.transcodingStatus === 'processing').length,
+          failed: items.filter((x) => x.transcodingStatus === 'failed').length,
+        };
+        return items;
+      },
+    }),
+    getAdminMediaById: builder.query({
+      query: (id) => `/admin/media/${id}`,
+      providesTags: ['AdminMedia'],
+      transformResponse: (res) => res.data,
+    }),
+    updateAdminMedia: builder.mutation({
+      query: ({ id, ...patch }) => ({
+        url: `/admin/media/${id}`,
+        method: 'PATCH',
+        body: patch,
+      }),
+      invalidatesTags: ['AdminMedia'],
+    }),
+    deleteAdminMedia: builder.mutation({
+      query: (arg) => {
+        const id = typeof arg === 'object' ? arg.id : arg;
+        const permanent = typeof arg === 'object' && arg.permanent;
+        return {
+          url: `/admin/media/${id}${permanent ? '?permanent=true' : ''}`,
+          method: 'DELETE',
+        };
+      },
+      invalidatesTags: ['AdminMedia', 'Overview'],
+    }),
+    restoreAdminMedia: builder.mutation({
+      query: (id) => ({
+        url: `/admin/media/${id}/restore`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['AdminMedia', 'Overview'],
+    }),
+    reconcileAdminMedia: builder.mutation({
+      query: () => ({
+        url: '/admin/media/reconcile',
+        method: 'POST',
+      }),
+      invalidatesTags: ['AdminMedia'],
+    }),
+    bulkAdminMedia: builder.mutation({
+      query: (body) => ({
+        url: '/admin/media/bulk',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['AdminMedia', 'Overview', 'Audit'],
+    }),
+    retryTranscodeMedia: builder.mutation({
+      query: (id) => ({
+        url: `/admin/media/${id}/retry-transcode`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['AdminMedia'],
+    }),
+    getAdminMediaPreview: builder.query({
+      query: (id) => `/admin/media/${id}/preview`,
+      transformResponse: (res) => res.data,
+    }),
+    reviewMedia: builder.mutation({
+      query: ({ id, decision, revision = 1, note = '', isPremium, downloadEnabled }) => ({
+        url: `/studio/reviews/${id}`,
+        method: 'POST',
+        body: {
+          decision,
+          revision: Number(revision) || 1,
+          note: note || (decision === 'approved' ? 'Approved by admin' : 'Requires revision'),
+          ...(isPremium !== undefined ? { isPremium } : {}),
+          ...(downloadEnabled !== undefined ? { downloadEnabled } : {}),
+        },
+      }),
+      invalidatesTags: ['AdminMedia', 'Overview'],
+    }),
+    announceMedia: builder.mutation({
+      query: (id) => ({
+        url: `/admin/media/${id}/announce`,
+        method: 'POST',
+      }),
+    }),
+
+    // Subscription Plans
+    getPlans: builder.query({
+      query: () => '/admin/plans',
+      providesTags: ['Plans'],
+      transformResponse: (res) => res.data,
+    }),
+    createPlan: builder.mutation({
+      query: (planData) => ({
+        url: '/admin/plans',
+        method: 'POST',
+        body: planData,
+      }),
+      invalidatesTags: ['Plans'],
+    }),
+    updatePlan: builder.mutation({
+      query: ({ id, ...patch }) => ({
+        url: `/admin/plans/${id}`,
+        method: 'PUT',
+        body: patch,
+      }),
+      invalidatesTags: ['Plans'],
+    }),
+    seedDefaultPlans: builder.mutation({
+      query: () => ({
+        url: '/admin/plans/seed-defaults',
+        method: 'POST',
+      }),
+      invalidatesTags: ['Plans', 'Audit'],
+      transformResponse: (res) => res,
+    }),
+
+    // Store & Products
+    getProducts: builder.query({
+      query: (params = {}) => {
+        if (!params || typeof params !== 'object') return '/admin/products';
+        const sp = new URLSearchParams();
+        if (params.category && params.category !== 'All') sp.append('category', params.category);
+        if (params.artist) sp.append('artist', params.artist);
+        if (params.search && params.search.trim()) sp.append('search', params.search.trim());
+        const qs = sp.toString();
+        return `/admin/products${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['Products'],
+      transformResponse: (res) => res.data,
+    }),
+    createProduct: builder.mutation({
+      query: (productData) => ({
+        url: '/admin/products',
+        method: 'POST',
+        body: productData,
+      }),
+      invalidatesTags: ['Products'],
+    }),
+    updateProduct: builder.mutation({
+      query: ({ id, updatedAt, ...patch }) => ({
+        url: `/admin/products/${id}`,
+        method: 'PATCH',
+        body: { updatedAt, ...patch },
+      }),
+      invalidatesTags: ['Products'],
+    }),
+    deleteProduct: builder.mutation({
+      query: (id) => ({
+        url: `/admin/products/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Products'],
+    }),
+    getProductImagePresignedUrl: builder.mutation({
+      query: ({ filename, contentType }) => ({
+        url: '/admin/products/image-presigned',
+        method: 'POST',
+        body: { filename, contentType },
+      }),
+    }),
+
+    // Orders & Fulfillment
+    getOrders: builder.query({
+      query: (params = {}) => {
+        if (!params || typeof params !== 'object') return '/admin/orders';
+        const sp = new URLSearchParams();
+        if (params.status && params.status !== 'all') sp.append('status', params.status);
+        if (params.search && params.search.trim()) sp.append('search', params.search.trim());
+        const qs = sp.toString();
+        return `/admin/orders${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['Orders'],
+      transformResponse: (res) => res.data,
+    }),
+    getOrderById: builder.query({
+      query: (id) => `/admin/orders/${id}`,
+      providesTags: (result, error, id) => [{ type: 'Orders', id }],
+      transformResponse: (res) => res.data,
+    }),
+    fulfillOrder: builder.mutation({
+      query: ({ id, status, trackingNumber }) => ({
+        url: `/admin/orders/${id}`,
+        method: 'PATCH',
+        body: { status, trackingNumber },
+      }),
+      invalidatesTags: ['Orders', 'Overview'],
+    }),
+    notifyOrder: builder.mutation({
+      query: (id) => ({
+        url: `/admin/orders/${id}/notify`,
+        method: 'POST',
+      }),
+    }),
+
+    // Users
+    getUsers: builder.query({
+      query: () => '/admin/users',
+      providesTags: ['Users'],
+      transformResponse: (res) => res.data,
+    }),
+    updateUser: builder.mutation({
+      query: ({ id, ...patch }) => ({
+        url: `/admin/users/${id}`,
+        method: 'PATCH',
+        body: patch,
+      }),
+      invalidatesTags: ['Users'],
+    }),
+
+    // Playlists (Media Library)
+    getUserPlaylists: builder.query({
+      query: (params = {}) => {
+        const queryParams = new URLSearchParams();
+        if (params.visibility) queryParams.set('visibility', params.visibility);
+        const qs = queryParams.toString();
+        return `/media-library/playlists${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['Playlists'],
+      transformResponse: (res) => res.data,
+    }),
+    getPlaylistById: builder.query({
+      query: (id) => `/media-library/playlists/${id}`,
+      providesTags: ['Playlists'],
+      transformResponse: (res) => res.data,
+    }),
+    createPlaylist: builder.mutation({
+      query: (data) => ({
+        url: '/media-library/playlists',
+        method: 'POST',
+        body: data,
+      }),
+      invalidatesTags: ['Playlists'],
+    }),
+    updatePlaylist: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: `/media-library/playlists/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['Playlists'],
+    }),
+    addMediaToPlaylist: builder.mutation({
+      query: ({ playlistId, mediaId }) => ({
+        url: `/media-library/playlists/${playlistId}/add-media`,
+        method: 'POST',
+        body: { mediaId },
+      }),
+      invalidatesTags: ['Playlists'],
+    }),
+    removeMediaFromPlaylist: builder.mutation({
+      query: ({ playlistId, mediaId }) => ({
+        url: `/media-library/playlists/${playlistId}/remove-media`,
+        method: 'POST',
+        body: { mediaId },
+      }),
+      invalidatesTags: ['Playlists'],
+    }),
+    deletePlaylist: builder.mutation({
+      query: (id) => ({
+        url: `/media-library/playlists/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Playlists'],
+    }),
+
+    // Push Broadcasts & Device Stats
+    getPushStats: builder.query({
+      query: () => '/admin/push-stats',
+      providesTags: ['PushStats'],
+      transformResponse: (res) => res.data,
+    }),
+    estimatePushReach: builder.mutation({
+      query: (body) => ({
+        url: '/admin/push/estimate',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (res) => res.data,
+    }),
+    getBroadcasts: builder.query({
+      query: () => '/admin/broadcasts',
+      providesTags: ['Broadcasts'],
+      transformResponse: (res) => res.data,
+    }),
+    sendBroadcast: builder.mutation({
+      query: (data) => ({
+        url: '/admin/broadcast',
+        method: 'POST',
+        body: data,
+      }),
+      invalidatesTags: ['Broadcasts', 'PushStats', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    cancelBroadcast: builder.mutation({
+      query: (id) => ({
+        url: `/admin/broadcasts/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Broadcasts', 'PushStats', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    getHeroBanners: builder.query({
+      query: () => '/admin/hero-banners',
+      providesTags: ['HeroBanners'],
+      transformResponse: (res) => res.data || [],
+    }),
+    createHeroBanner: builder.mutation({
+      query: (body) => ({
+        url: '/admin/hero-banners',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['HeroBanners', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    updateHeroBanner: builder.mutation({
+      query: ({ id, ...patch }) => ({
+        url: `/admin/hero-banners/${id}`,
+        method: 'PATCH',
+        body: patch,
+      }),
+      invalidatesTags: ['HeroBanners', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    deleteHeroBanner: builder.mutation({
+      query: (id) => ({
+        url: `/admin/hero-banners/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['HeroBanners', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    getBannerImagePresignedUrl: builder.mutation({
+      query: ({ filename, contentType }) => ({
+        url: '/admin/hero-banners/image-presigned',
+        method: 'POST',
+        body: { filename, contentType },
+      }),
+    }),
+    getRadioStations: builder.query({
+      query: () => '/admin/radio-stations',
+      providesTags: ['RadioStations'],
+      transformResponse: (res) => res.data || [],
+    }),
+    seedDefaultRadioStations: builder.mutation({
+      query: () => ({
+        url: '/admin/radio-stations/seed-defaults',
+        method: 'POST',
+      }),
+      invalidatesTags: ['RadioStations', 'Audit'],
+      transformResponse: (res) => res,
+    }),
+    createRadioStation: builder.mutation({
+      query: (body) => ({
+        url: '/admin/radio-stations',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['RadioStations', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    updateRadioStation: builder.mutation({
+      query: ({ id, ...patch }) => ({
+        url: `/admin/radio-stations/${id}`,
+        method: 'PATCH',
+        body: patch,
+      }),
+      invalidatesTags: ['RadioStations', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    deleteRadioStation: builder.mutation({
+      query: (id) => ({
+        url: `/admin/radio-stations/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['RadioStations', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    getRadioCoverPresignedUrl: builder.mutation({
+      query: ({ filename, contentType }) => ({
+        url: '/admin/radio-stations/image-presigned',
+        method: 'POST',
+        body: { filename, contentType },
+      }),
+    }),
+    refundOrder: builder.mutation({
+      query: ({ id, reason }) => ({
+        url: `/admin/orders/${id}/refund`,
+        method: 'POST',
+        body: { reason },
+      }),
+      invalidatesTags: ['Orders', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    getAdminCoupons: builder.query({
+      query: () => '/admin/coupons',
+      providesTags: ['Coupons'],
+      transformResponse: (res) => res.data || [],
+    }),
+    createCoupon: builder.mutation({
+      query: (body) => ({
+        url: '/admin/coupons',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Coupons', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    updateCoupon: builder.mutation({
+      query: ({ id, ...patch }) => ({
+        url: `/admin/coupons/${id}`,
+        method: 'PATCH',
+        body: patch,
+      }),
+      invalidatesTags: ['Coupons', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    deleteCoupon: builder.mutation({
+      query: (id) => ({
+        url: `/admin/coupons/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Coupons', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+  }),
+});
+
+export const {
+  useGetOverviewQuery,
+  useGetAuditLogsQuery,
+  useGetAdminArtistsQuery,
+  useGetAllArtistsQuery,
+  useCreateArtistMutation,
+  useUpdateArtistMutation,
+  useDeleteArtistMutation,
+  useSuspendArtistMutation,
+  useActivateArtistMutation,
+  useLinkArtistOwnerMutation,
+  useGetArtistAvatarPresignedUrlMutation,
+  useGetArtistApplicationsQuery,
+  useReviewArtistApplicationMutation,
+  useGetAdminMediaQuery,
+  useGetAdminMediaByIdQuery,
+  useGetAdminMediaPreviewQuery,
+  useLazyGetAdminMediaPreviewQuery,
+  useUpdateAdminMediaMutation,
+  useDeleteAdminMediaMutation,
+  useRestoreAdminMediaMutation,
+  useReconcileAdminMediaMutation,
+  useBulkAdminMediaMutation,
+  useRetryTranscodeMediaMutation,
+  useReviewMediaMutation,
+  useAnnounceMediaMutation,
+  useGetPlansQuery,
+  useCreatePlanMutation,
+  useUpdatePlanMutation,
+  useSeedDefaultPlansMutation,
+  useGetProductsQuery,
+  useCreateProductMutation,
+  useUpdateProductMutation,
+  useDeleteProductMutation,
+  useGetProductImagePresignedUrlMutation,
+  useGetOrdersQuery,
+  useGetOrderByIdQuery,
+  useFulfillOrderMutation,
+  useNotifyOrderMutation,
+  useRefundOrderMutation,
+  useGetUsersQuery,
+  useUpdateUserMutation,
+  useGetUserPlaylistsQuery,
+  useGetPlaylistByIdQuery,
+  useCreatePlaylistMutation,
+  useUpdatePlaylistMutation,
+  useAddMediaToPlaylistMutation,
+  useRemoveMediaFromPlaylistMutation,
+  useDeletePlaylistMutation,
+  useGetPushStatsQuery,
+  useEstimatePushReachMutation,
+  useGetBroadcastsQuery,
+  useSendBroadcastMutation,
+  useCancelBroadcastMutation,
+  useGetAnalyticsOverviewQuery,
+  useGetAnalyticsMediaQuery,
+  useGetAnalyticsArtistsQuery,
+  useGetAnalyticsArtistDetailQuery,
+  useGetAnalyticsMediaDetailQuery,
+  useGetAnalyticsAudienceQuery,
+  useGetAnalyticsCommerceQuery,
+  useGetHeroBannersQuery,
+  useCreateHeroBannerMutation,
+  useUpdateHeroBannerMutation,
+  useDeleteHeroBannerMutation,
+  useGetBannerImagePresignedUrlMutation,
+  useGetRadioStationsQuery,
+  useSeedDefaultRadioStationsMutation,
+  useCreateRadioStationMutation,
+  useUpdateRadioStationMutation,
+  useDeleteRadioStationMutation,
+  useGetRadioCoverPresignedUrlMutation,
+  useGetAdminCouponsQuery,
+  useCreateCouponMutation,
+  useUpdateCouponMutation,
+  useDeleteCouponMutation,
+} = adminApi;
