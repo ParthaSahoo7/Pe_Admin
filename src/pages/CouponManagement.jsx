@@ -13,6 +13,8 @@ import {
   Copy,
   DollarSign,
   Users,
+  Globe,
+  Lock,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import Loader from '../components/Loader';
@@ -43,6 +45,7 @@ const CouponManagement = () => {
     usageLimit: 500,
     expiresAt: '',
     isActive: true,
+    visibility: 'public',
   };
 
   const [formData, setFormData] = useState(initialForm);
@@ -64,6 +67,7 @@ const CouponManagement = () => {
       usageLimit: coupon.usageLimit ?? 500,
       expiresAt: coupon.expiresAt ? new Date(coupon.expiresAt).toISOString().split('T')[0] : '',
       isActive: coupon.isActive ?? true,
+      visibility: coupon.visibility === 'private' ? 'private' : 'public',
     });
     setEditingCouponId(coupon._id);
     setModalMode('edit');
@@ -112,6 +116,25 @@ const CouponManagement = () => {
     }
   };
 
+  const handleToggleVisibility = async (coupon) => {
+    const nextVisibility = coupon.visibility === 'private' ? 'public' : 'private';
+    try {
+      await updateCoupon({
+        id: coupon._id,
+        visibility: nextVisibility,
+      }).unwrap();
+      toast.success(
+        `Coupon ${coupon.code} is now ${
+          nextVisibility === 'public'
+            ? 'Public (shown in app)'
+            : 'Private (code entry only)'
+        }`
+      );
+    } catch (err) {
+      toast.error(err?.data?.message || 'Failed to update visibility');
+    }
+  };
+
   const handleDelete = async (id) => {
     try {
       await deleteCoupon(id).unwrap();
@@ -129,9 +152,22 @@ const CouponManagement = () => {
 
   // Metrics
   const activeCount = coupons.filter((c) => c.isActive).length;
+  const publicCount = coupons.filter((c) => c.visibility !== 'private').length;
+  const privateCount = coupons.filter((c) => c.visibility === 'private').length;
   const totalUsed = coupons.reduce((sum, c) => sum + (c.usedCount || 0), 0);
 
   if (isLoading) return <Loader />;
+  if (error) {
+    return (
+      <div className="bg-red-500/10 border border-red-500/30 text-red-300 rounded-xl p-6 text-center">
+        <AlertCircle className="w-8 h-8 mx-auto mb-2 text-red-400" />
+        <p className="font-semibold">Failed to load coupons.</p>
+        <p className="text-xs text-red-400/80 mt-1">
+          {error?.data?.message || error?.message || 'Please try refreshing the page.'}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -173,7 +209,9 @@ const CouponManagement = () => {
           </div>
           <div>
             <div className="text-2xl font-bold text-white">{activeCount}</div>
-            <div className="text-xs text-gray-400 font-medium">Active & Redeemable</div>
+            <div className="text-xs text-gray-400 font-medium">
+              Active ({publicCount} public · {privateCount} private)
+            </div>
           </div>
         </div>
 
@@ -216,6 +254,7 @@ const CouponManagement = () => {
               <thead className="bg-[#141719] text-gray-400 uppercase text-xs border-b border-gray-800">
                 <tr>
                   <th className="px-6 py-4">Coupon Code</th>
+                  <th className="px-6 py-4">Visibility</th>
                   <th className="px-6 py-4">Discount</th>
                   <th className="px-6 py-4">Min Purchase</th>
                   <th className="px-6 py-4">Redemptions</th>
@@ -227,6 +266,7 @@ const CouponManagement = () => {
               <tbody className="divide-y divide-gray-800">
                 {coupons.map((coupon) => {
                   const isExpired = coupon.expiresAt && new Date(coupon.expiresAt) < new Date();
+                  const isPrivate = coupon.visibility === 'private';
                   return (
                     <tr key={coupon._id} className="hover:bg-[#202427] transition-colors">
                       <td className="px-6 py-4">
@@ -247,6 +287,26 @@ const CouponManagement = () => {
                             {coupon.description}
                           </div>
                         )}
+                      </td>
+
+                      <td className="px-6 py-4">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleVisibility(coupon)}
+                          title={
+                            isPrivate
+                              ? 'Hidden from "See All Coupons" (click to make Public)'
+                              : 'Visible in "See All Coupons" (click to make Private)'
+                          }
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${
+                            isPrivate
+                              ? 'bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20'
+                              : 'bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/20'
+                          }`}
+                        >
+                          {isPrivate ? <Lock className="w-3 h-3" /> : <Globe className="w-3 h-3" />}
+                          {isPrivate ? 'Private' : 'Public'}
+                        </button>
                       </td>
 
                       <td className="px-6 py-4 font-semibold text-white">
@@ -437,6 +497,48 @@ const CouponManagement = () => {
                   onChange={(e) => setFormData({ ...formData, expiresAt: e.target.value })}
                   className="w-full bg-[#141719] border border-gray-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-[#FF725E]"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-300 mb-1.5">
+                  Coupon Visibility
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, visibility: 'public' })}
+                    className={`flex items-start gap-2.5 p-3 rounded-lg border text-left transition-colors ${
+                      formData.visibility !== 'private'
+                        ? 'bg-cyan-500/10 border-cyan-500/50 text-white'
+                        : 'bg-[#141719] border-gray-700 text-gray-400 hover:border-gray-600'
+                    }`}
+                  >
+                    <Globe className="w-4 h-4 text-cyan-400 mt-0.5 shrink-0" />
+                    <div>
+                      <div className="text-xs font-bold text-white">Public</div>
+                      <div className="text-[11px] text-gray-400 leading-tight mt-0.5">
+                        Shown in &ldquo;See All Coupons&rdquo; in app
+                      </div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, visibility: 'private' })}
+                    className={`flex items-start gap-2.5 p-3 rounded-lg border text-left transition-colors ${
+                      formData.visibility === 'private'
+                        ? 'bg-amber-500/10 border-amber-500/50 text-white'
+                        : 'bg-[#141719] border-gray-700 text-gray-400 hover:border-gray-600'
+                    }`}
+                  >
+                    <Lock className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" />
+                    <div>
+                      <div className="text-xs font-bold text-white">Private</div>
+                      <div className="text-[11px] text-gray-400 leading-tight mt-0.5">
+                        Hidden from list; apply by entering code
+                      </div>
+                    </div>
+                  </button>
+                </div>
               </div>
 
               <div className="flex items-center gap-2 pt-2">

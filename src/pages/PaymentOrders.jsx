@@ -20,11 +20,13 @@ import {
   Plug,
   Navigation,
   Box,
+  Sliders,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import Loader from '../components/Loader';
 import ConfirmationModal from '../components/ConfirmationModal';
 import CourierIntegrationsPanel from '../components/CourierIntegrationsPanel';
+import ShippingTaxSettingsPanel from '../components/ShippingTaxSettingsPanel';
 import {
   useGetOrdersQuery,
   useFulfillOrderMutation,
@@ -304,11 +306,24 @@ const PaymentOrders = () => {
             <Plug className="w-3.5 h-3.5" />
             <span>Courier Integrations</span>
           </button>
+          <button
+            onClick={() => setActiveTab('settings')}
+            className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              activeTab === 'settings'
+                ? 'bg-[#FF725E] text-white'
+                : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            <Sliders className="w-3.5 h-3.5" />
+            <span>Shipping & Tax</span>
+          </button>
         </div>
       </div>
 
       {activeTab === 'couriers' ? (
         <CourierIntegrationsPanel />
+      ) : activeTab === 'settings' ? (
+        <ShippingTaxSettingsPanel />
       ) : (
         <>
           {/* KPI Stats Bar */}
@@ -727,18 +742,24 @@ const PaymentOrders = () => {
                     <span>-${(selectedOrderDetails.discountCents / 100).toFixed(2)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-gray-400">
-                  <span>Shipping</span>
-                  <span className="text-gray-200">
-                    ${((selectedOrderDetails.shippingCents || 0) / 100).toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-gray-400">
-                  <span>Sales Tax</span>
-                  <span className="text-gray-200">
-                    ${((selectedOrderDetails.taxCents || 0) / 100).toFixed(2)}
-                  </span>
-                </div>
+                {(selectedOrderDetails.shippingEnabled !== false ||
+                  (selectedOrderDetails.shippingCents || 0) > 0) && (
+                  <div className="flex justify-between text-gray-400">
+                    <span>{selectedOrderDetails.shippingLabel || 'US Standard Shipping'}</span>
+                    <span className="text-gray-200">
+                      ${((selectedOrderDetails.shippingCents || 0) / 100).toFixed(2)}
+                    </span>
+                  </div>
+                )}
+                {(selectedOrderDetails.taxEnabled !== false ||
+                  (selectedOrderDetails.taxCents || 0) > 0) && (
+                  <div className="flex justify-between text-gray-400">
+                    <span>{selectedOrderDetails.taxLabel || 'Estimated Sales Tax'}</span>
+                    <span className="text-gray-200">
+                      ${((selectedOrderDetails.taxCents || 0) / 100).toFixed(2)}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between text-sm font-bold text-white pt-2 border-t border-gray-800">
                   <span>Total (USD)</span>
                   <span className="text-[#FF725E]">${selectedOrderDetails.totalAmount?.toFixed(2)}</span>

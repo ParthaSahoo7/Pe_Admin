@@ -30,6 +30,7 @@ export const adminApi = createApi({
     'RadioStations',
     'Coupons',
     'Couriers',
+    'StoreSettings',
   ],
   endpoints: (builder) => ({
     // Dashboard & Overview
@@ -476,6 +477,20 @@ export const adminApi = createApi({
       invalidatesTags: ['Couriers'],
       transformResponse: (res) => res.data,
     }),
+    getStoreSettings: builder.query({
+      query: () => '/admin/store-settings',
+      providesTags: ['StoreSettings'],
+      transformResponse: (res) => res.data,
+    }),
+    updateStoreSettings: builder.mutation({
+      query: (body) => ({
+        url: '/admin/store-settings',
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['StoreSettings', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
     notifyOrder: builder.mutation({
       query: (id) => ({
         url: `/admin/orders/${id}/notify`,
@@ -767,6 +782,8 @@ export const {
   useUpsertCourierMutation,
   useTestCourierMutation,
   useDeleteCourierMutation,
+  useGetStoreSettingsQuery,
+  useUpdateStoreSettingsMutation,
   useGetUsersQuery,
   useUpdateUserMutation,
   useGetUserPlaylistsQuery,
