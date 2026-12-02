@@ -29,6 +29,7 @@ export const adminApi = createApi({
     'HeroBanners',
     'RadioStations',
     'Coupons',
+    'Couriers',
   ],
   endpoints: (builder) => ({
     // Dashboard & Overview
@@ -419,12 +420,61 @@ export const adminApi = createApi({
       transformResponse: (res) => res.data,
     }),
     fulfillOrder: builder.mutation({
-      query: ({ id, status, trackingNumber }) => ({
+      query: ({ id, ...patch }) => ({
         url: `/admin/orders/${id}`,
         method: 'PATCH',
-        body: { status, trackingNumber },
+        body: patch,
       }),
-      invalidatesTags: ['Orders', 'Overview'],
+      invalidatesTags: ['Orders', 'Overview', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    addOrderTrackingEvent: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: `/admin/orders/${id}/tracking-event`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Orders', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    dispatchOrderCourier: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: `/admin/orders/${id}/dispatch-courier`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Orders', 'Overview', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    getCouriers: builder.query({
+      query: () => '/admin/couriers',
+      providesTags: ['Couriers'],
+      transformResponse: (res) => res.data || [],
+    }),
+    upsertCourier: builder.mutation({
+      query: ({ providerKey, ...body }) => ({
+        url: `/admin/couriers/${providerKey}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['Couriers'],
+      transformResponse: (res) => res.data,
+    }),
+    testCourier: builder.mutation({
+      query: (providerKey) => ({
+        url: `/admin/couriers/${providerKey}/test`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Couriers'],
+      transformResponse: (res) => res.data,
+    }),
+    deleteCourier: builder.mutation({
+      query: (providerKey) => ({
+        url: `/admin/couriers/${providerKey}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Couriers'],
+      transformResponse: (res) => res.data,
     }),
     notifyOrder: builder.mutation({
       query: (id) => ({
@@ -709,8 +759,14 @@ export const {
   useGetOrdersQuery,
   useGetOrderByIdQuery,
   useFulfillOrderMutation,
+  useAddOrderTrackingEventMutation,
+  useDispatchOrderCourierMutation,
   useNotifyOrderMutation,
   useRefundOrderMutation,
+  useGetCouriersQuery,
+  useUpsertCourierMutation,
+  useTestCourierMutation,
+  useDeleteCourierMutation,
   useGetUsersQuery,
   useUpdateUserMutation,
   useGetUserPlaylistsQuery,
