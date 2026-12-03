@@ -21,8 +21,11 @@ import {
   Navigation,
   Box,
   Sliders,
+  Download,
+  Printer,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
+import { BASE_URL } from '../constant';
 import Loader from '../components/Loader';
 import ConfirmationModal from '../components/ConfirmationModal';
 import CourierIntegrationsPanel from '../components/CourierIntegrationsPanel';
@@ -243,6 +246,81 @@ const PaymentOrders = () => {
     setTimeout(() => setCopiedTracking(false), 2000);
   };
 
+  const handleExportCsv = async () => {
+    try {
+      const sp = new URLSearchParams();
+      if (statusFilter && statusFilter !== 'all') sp.set('status', statusFilter);
+      if (searchTerm.trim()) sp.set('search', searchTerm.trim());
+      const qs = sp.toString();
+      const token = localStorage.getItem('token');
+      const res = await fetch(
+        `${BASE_URL.replace(/\/+$/, '')}/admin/orders/export${qs ? `?${qs}` : ''}`,
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+      );
+      if (!res.ok) throw new Error('Failed to export orders CSV');
+      const csvText = await res.text();
+      const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success('Orders CSV downloaded.');
+    } catch (err) {
+      toast.error(err?.message || 'Could not export CSV');
+    }
+  };
+
+  const handlePrintPackingSlip = (order) => {
+    if (!order) return;
+    const esc = (s) =>
+      String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    const win = window.open('', '_blank', 'width=800,height=900');
+    if (!win) {
+      toast.warning('Pop-up blocked — allow pop-ups to print packing slips.');
+      return;
+    }
+    const rowsHtml = (order.items || [])
+      .map(
+        (it) =>
+          `<tr>
+            <td style="padding:8px;border-bottom:1px solid #ddd">${esc(it.title || it.product?.name || 'Item')}</td>
+            <td style="padding:8px;border-bottom:1px solid #ddd">${esc([it.size, it.color].filter(Boolean).join(' / ') || 'Standard')}</td>
+            <td style="padding:8px;border-bottom:1px solid #ddd;text-align:right">${Number(it.quantity || 1)}</td>
+          </tr>`
+      )
+      .join('');
+    const addr = order.addressSnapshot || {};
+    win.document.write(`<!doctype html><html><head><title>Packing Slip #${esc(order._id.slice(-8).toUpperCase())}</title></head>
+      <body style="font-family:system-ui,sans-serif;padding:32px;color:#111">
+        <h1 style="margin:0 0 4px">Music Collision Radio — Packing Slip</h1>
+        <p style="margin:0 0 20px;color:#555">Order #${esc(order._id.slice(-8).toUpperCase())} · Placed ${esc(new Date(order.createdAt).toLocaleString())}</p>
+        <div style="border:1px solid #ddd;padding:14px;border-radius:8px;margin-bottom:20px">
+          <strong>Ship To:</strong><br/>
+          ${esc(addr.name || order.user?.username || 'Customer')}<br/>
+          ${esc(addr.street || '')}${addr.street2 ? `, ${esc(addr.street2)}` : ''}<br/>
+          ${esc(addr.city || '')}, ${esc(addr.state || '')} ${esc(addr.postalCode || '')} · ${esc(addr.country || 'USA')}<br/>
+          ${addr.phoneNumber ? `Phone: ${esc(addr.phoneNumber)}` : ''}
+        </div>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:20px">
+          <thead><tr style="background:#f5f5f5;text-align:left">
+            <th style="padding:8px">Item</th><th style="padding:8px">Variant</th><th style="padding:8px;text-align:right">Qty</th>
+          </tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <p style="font-size:12px;color:#555">${order.trackingNumber ? `Carrier: ${esc(order.carrier || '')} · Tracking: ${esc(order.trackingNumber)}` : 'Carrier pending dispatch'}</p>
+        <script>window.print();</script>
+      </body></html>`);
+    win.document.close();
+  };
+
   const orderList = Array.isArray(orders) ? orders : [];
 
   const filteredOrders = orderList.filter((ord) => {
@@ -265,380 +343,402 @@ const PaymentOrders = () => {
     .reduce((acc, o) => acc + (o.totalAmount || 0), 0);
 
   return (
-    <div className="bg-black text-white min-h-screen p-4 sm:p-6 lg:p-8 font-inter">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-2xl sm:text-3xl font-bold font-lexend text-white">
-              Orders & Fulfillment
-            </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FF725E]/10 border border-[#FF725E]/30 text-[#FF725E]">
-              {defaultCourier.displayName || 'Manual Dispatch'}
-            </span>
+    <div className="bg-black text-white min-h-screen w-full max-w-full overflow-x-hidden p-4 sm:p-6 lg:p-8 font-inter">
+      <div className="max-w-[1440px] mx-auto space-y-6">
+        {/* Top Header */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5 mb-1">
+              <h1 className="text-2xl sm:text-3xl font-bold font-lexend text-white tracking-tight">
+                Orders & Fulfillment
+              </h1>
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FF725E]/10 border border-[#FF725E]/30 text-[#FF725E] whitespace-nowrap">
+                {defaultCourier.displayName || 'Manual Dispatch'}
+              </span>
+            </div>
+            <p className="text-gray-400 text-sm leading-relaxed max-w-3xl">
+              Pack orders, dispatch via manual carriers or connected couriers, manage tracking timelines, and configure shipping & sales tax rules.
+            </p>
           </div>
-          <p className="text-gray-400 text-sm">
-            Pack orders, dispatch via manual carriers or connected couriers, manage tracking timelines, and configure logistics integrations.
-          </p>
+
+          {/* Section Tabs */}
+          <div className="inline-flex flex-wrap items-center gap-1.5 bg-gray-900/90 p-1.5 rounded-xl border border-gray-800 self-start shrink-0 max-w-full">
+            <button
+              type="button"
+              onClick={() => setActiveTab('orders')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                activeTab === 'orders'
+                  ? 'bg-[#FF725E] text-white shadow-sm'
+                  : 'text-gray-400 hover:text-white hover:bg-gray-800/60'
+              }`}
+            >
+              <Package className="w-3.5 h-3.5 shrink-0" />
+              <span>Orders ({orderList.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('couriers')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                activeTab === 'couriers'
+                  ? 'bg-[#FF725E] text-white shadow-sm'
+                  : 'text-gray-400 hover:text-white hover:bg-gray-800/60'
+              }`}
+            >
+              <Plug className="w-3.5 h-3.5 shrink-0" />
+              <span>Courier Integrations</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('settings')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                activeTab === 'settings'
+                  ? 'bg-[#FF725E] text-white shadow-sm'
+                  : 'text-gray-400 hover:text-white hover:bg-gray-800/60'
+              }`}
+            >
+              <Sliders className="w-3.5 h-3.5 shrink-0" />
+              <span>Shipping & Tax</span>
+            </button>
+          </div>
         </div>
 
-        {/* Section Tabs */}
-        <div className="flex items-center gap-2 bg-gray-900/90 p-1 rounded-xl border border-gray-800 self-start">
-          <button
-            onClick={() => setActiveTab('orders')}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-              activeTab === 'orders'
-                ? 'bg-[#FF725E] text-white'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            <Package className="w-3.5 h-3.5" />
-            <span>Orders ({orderList.length})</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('couriers')}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-              activeTab === 'couriers'
-                ? 'bg-[#FF725E] text-white'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            <Plug className="w-3.5 h-3.5" />
-            <span>Courier Integrations</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('settings')}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-              activeTab === 'settings'
-                ? 'bg-[#FF725E] text-white'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>Shipping & Tax</span>
-          </button>
-        </div>
-      </div>
-
-      {activeTab === 'couriers' ? (
-        <CourierIntegrationsPanel />
-      ) : activeTab === 'settings' ? (
-        <ShippingTaxSettingsPanel />
-      ) : (
-        <>
-          {/* KPI Stats Bar */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <div className="p-4 rounded-xl bg-gray-900/60 border border-gray-800 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
-                <ShoppingBag className="w-5 h-5" />
+        {activeTab === 'couriers' ? (
+          <CourierIntegrationsPanel />
+        ) : activeTab === 'settings' ? (
+          <ShippingTaxSettingsPanel />
+        ) : (
+          <div className="space-y-6">
+            {/* KPI Stats Bar */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <div className="p-4 rounded-xl bg-gray-900/60 border border-gray-800 flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
+                  <ShoppingBag className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-gray-400 font-medium truncate">Paid / Packing</p>
+                  <p className="text-xl font-bold font-lexend text-blue-300">{readyToPackCount}</p>
+                </div>
               </div>
-              <div>
-                <p className="text-xs text-gray-400 font-medium">Paid / Packing</p>
-                <p className="text-xl font-bold font-lexend text-blue-300">{readyToPackCount}</p>
+
+              <div className="p-4 rounded-xl bg-gray-900/60 border border-gray-800 flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+                  <Truck className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-gray-400 font-medium truncate">In-Transit</p>
+                  <p className="text-xl font-bold font-lexend text-amber-300">{inTransitCount}</p>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-gray-900/60 border border-gray-800 flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-gray-400 font-medium truncate">Delivered Orders</p>
+                  <p className="text-xl font-bold font-lexend text-emerald-300">{deliveredCount}</p>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-gray-900/60 border border-gray-800 flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-lg bg-[#FF725E]/10 border border-[#FF725E]/20 flex items-center justify-center text-[#FF725E] shrink-0">
+                  <DollarSign className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-gray-400 font-medium truncate">Paid Revenue</p>
+                  <p className="text-xl font-bold font-lexend text-white">${totalRevenue.toFixed(2)}</p>
+                </div>
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-gray-900/60 border border-gray-800 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-                <Truck className="w-5 h-5" />
+            {/* Filter and Search Bar */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="relative flex-1 min-w-0 max-w-md">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search by Order ID, customer email, tracking, city..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="bg-gray-900/90 border border-gray-800 rounded-xl pl-10 pr-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-[#FF725E] w-full text-sm transition-colors"
+                />
               </div>
-              <div>
-                <p className="text-xs text-gray-400 font-medium">In-Transit</p>
-                <p className="text-xl font-bold font-lexend text-amber-300">{inTransitCount}</p>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="relative w-full sm:w-56 shrink-0">
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="w-full bg-gray-900/90 border border-gray-800 rounded-xl px-4 py-2.5 pr-10 text-white text-xs font-medium focus:outline-none focus:border-[#FF725E] appearance-none cursor-pointer"
+                  >
+                    <option value="all">All Fulfillment Statuses</option>
+                    <option value="paid">Paid (Ready to Pack)</option>
+                    <option value="processing">Packing / Processing</option>
+                    <option value="shipped">Shipped (In-Transit)</option>
+                    <option value="out_for_delivery">Out for Delivery</option>
+                    <option value="delivered">Delivered</option>
+                    <option value="pending">Pending Payment</option>
+                    <option value="cancelled">Cancelled</option>
+                    <option value="refunded">Refunded</option>
+                  </select>
+                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="px-3.5 py-2.5 rounded-xl bg-gray-900/90 hover:bg-gray-800 border border-gray-800 text-xs font-semibold text-white flex items-center gap-1.5 whitespace-nowrap"
+                  title="Export filtered orders to CSV"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#FF725E]" />
+                  <span>Export CSV</span>
+                </button>
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-gray-900/60 border border-gray-800 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-                <CheckCircle2 className="w-5 h-5" />
+            {/* Orders Table */}
+            {isLoading ? (
+              <div className="p-16 text-center"><Loader /></div>
+            ) : error ? (
+              <div className="p-6 bg-rose-950/20 border border-rose-800/40 rounded-2xl text-rose-300 text-sm flex items-center gap-3">
+                <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0" />
+                <span>Failed to load orders: {error.data?.message || error.message || 'Error'}</span>
               </div>
-              <div>
-                <p className="text-xs text-gray-400 font-medium">Delivered Orders</p>
-                <p className="text-xl font-bold font-lexend text-emerald-300">{deliveredCount}</p>
+            ) : filteredOrders.length === 0 ? (
+              <div className="p-16 text-center text-gray-400 bg-gray-900/40 rounded-2xl border border-gray-800/80">
+                <Package className="w-12 h-12 text-gray-600 mx-auto mb-3" />
+                <h3 className="text-base font-semibold text-white">No merchandise orders found</h3>
+                <p className="text-xs text-gray-400 mt-1 max-w-sm mx-auto">
+                  {searchTerm || statusFilter !== 'all'
+                    ? 'Try adjusting your search criteria or status filter.'
+                    : 'When fans purchase merchandise in Music Collision Radio, their orders will appear here for packing and dispatch.'}
+                </p>
               </div>
-            </div>
+            ) : (
+              <div className="bg-gray-950/80 rounded-2xl overflow-hidden border border-gray-800/80 shadow-2xl">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-gray-900/80 border-b border-gray-800 text-xs font-semibold uppercase tracking-wider text-gray-400">
+                      <tr>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Order ID & Date</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Customer</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Items</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Amount</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Status</th>
+                        <th className="py-3.5 px-4 whitespace-nowrap">Tracking</th>
+                        <th className="py-3.5 px-4 text-right whitespace-nowrap">Actions</th>
+                      </tr>
+                    </thead>
 
-            <div className="p-4 rounded-xl bg-gray-900/60 border border-gray-800 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-[#FF725E]/10 border border-[#FF725E]/20 flex items-center justify-center text-[#FF725E]">
-                <DollarSign className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-400 font-medium">Paid Revenue</p>
-                <p className="text-xl font-bold font-lexend text-white">${totalRevenue.toFixed(2)}</p>
-              </div>
-            </div>
-          </div>
+                    <tbody className="divide-y divide-gray-800/60">
+                      {filteredOrders.map((ord) => {
+                        const itemCount =
+                          ord.items?.reduce((acc, it) => acc + (it.quantity || 1), 0) || 0;
+                        const firstItem = ord.items?.[0];
 
-          {/* Filter and Search Bar */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between mb-6 gap-4">
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3.5 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search by Order ID, customer email, tracking, city..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="bg-gray-900/90 border border-gray-800 rounded-xl pl-10 pr-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-[#FF725E] w-full text-sm transition-colors"
-              />
-            </div>
-
-            <div className="relative">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="bg-gray-900/90 border border-gray-800 rounded-xl px-4 py-2.5 pr-10 text-white text-xs font-medium focus:outline-none focus:border-[#FF725E] appearance-none cursor-pointer"
-              >
-                <option value="all">All Fulfillment Statuses</option>
-                <option value="paid">Paid (Ready to Pack)</option>
-                <option value="processing">Packing / Processing</option>
-                <option value="shipped">Shipped (In-Transit)</option>
-                <option value="out_for_delivery">Out for Delivery</option>
-                <option value="delivered">Delivered</option>
-                <option value="pending">Pending Payment</option>
-                <option value="cancelled">Cancelled</option>
-                <option value="refunded">Refunded</option>
-              </select>
-              <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-            </div>
-          </div>
-
-          {/* Orders Table */}
-          {isLoading ? (
-            <div className="p-16 text-center"><Loader /></div>
-          ) : error ? (
-            <div className="p-6 bg-rose-950/20 border border-rose-800/40 rounded-2xl text-rose-300 text-sm flex items-center gap-3">
-              <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0" />
-              <span>Failed to load orders: {error.data?.message || error.message || 'Error'}</span>
-            </div>
-          ) : filteredOrders.length === 0 ? (
-            <div className="p-16 text-center text-gray-400 bg-gray-900/40 rounded-2xl border border-gray-800/80">
-              <Package className="w-12 h-12 text-gray-600 mx-auto mb-3" />
-              <h3 className="text-base font-semibold text-white">No merchandise orders found</h3>
-              <p className="text-xs text-gray-400 mt-1 max-w-sm mx-auto">
-                {searchTerm || statusFilter !== 'all'
-                  ? 'Try adjusting your search criteria or status filter.'
-                  : 'When fans purchase merchandise in Music Collision Radio, their orders will appear here for packing and dispatch.'}
-              </p>
-            </div>
-          ) : (
-            <div className="bg-gray-950/80 rounded-2xl overflow-hidden border border-gray-800/80 shadow-2xl">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-gray-900/80 border-b border-gray-800 text-xs font-semibold uppercase tracking-wider text-gray-400">
-                    <tr>
-                      <th className="py-3.5 px-4">Order ID & Date</th>
-                      <th className="py-3.5 px-4">Customer</th>
-                      <th className="py-3.5 px-4">Items</th>
-                      <th className="py-3.5 px-4">Amount</th>
-                      <th className="py-3.5 px-4">Status</th>
-                      <th className="py-3.5 px-4">Tracking</th>
-                      <th className="py-3.5 px-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-
-                  <tbody className="divide-y divide-gray-800/60">
-                    {filteredOrders.map((ord) => {
-                      const itemCount =
-                        ord.items?.reduce((acc, it) => acc + (it.quantity || 1), 0) || 0;
-                      const firstItem = ord.items?.[0];
-
-                      return (
-                        <tr
-                          key={ord._id}
-                          onClick={() => setSelectedOrderDetails(ord)}
-                          className="hover:bg-gray-900/40 transition-colors cursor-pointer"
-                        >
-                          <td className="py-3.5 px-4">
-                            <div className="font-mono text-white text-xs font-bold">
-                              #{ord._id.slice(-8).toUpperCase()}
-                            </div>
-                            <div className="text-[11px] text-gray-400 mt-0.5 flex items-center gap-1">
-                              <Clock className="w-3 h-3 text-gray-500" />
-                              <span>
-                                {ord.createdAt ? new Date(ord.createdAt).toLocaleDateString() : 'N/A'}
-                              </span>
-                            </div>
-                          </td>
-
-                          <td className="py-3.5 px-4">
-                            <div className="text-xs font-medium text-gray-200 truncate max-w-[140px]">
-                              {ord.addressSnapshot?.name || ord.user?.username || 'Customer'}
-                            </div>
-                            <div className="text-[11px] text-gray-400 truncate max-w-[140px]">
-                              {ord.user?.email || ord.addressSnapshot?.city || ''}
-                            </div>
-                          </td>
-
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-2">
-                              <span className="px-2 py-0.5 rounded text-xs font-semibold bg-gray-900 border border-gray-800 text-gray-300">
-                                {itemCount} {itemCount === 1 ? 'item' : 'items'}
-                              </span>
-                              <span className="text-xs text-gray-400 truncate max-w-[150px]">
-                                {firstItem?.title || firstItem?.product?.name || 'Merchandise'}
-                              </span>
-                            </div>
-                          </td>
-
-                          <td className="py-3.5 px-4">
-                            <div className="font-bold text-white text-sm">
-                              ${ord.totalAmount?.toFixed(2) || '0.00'}
-                            </div>
-                            <div className="text-[10px] text-gray-500">
-                              Ship: ${((ord.shippingCents || 0) / 100).toFixed(2)}
-                            </div>
-                          </td>
-
-                          <td className="py-3.5 px-4">
-                            <span
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                                STATUS_BADGE_MAP[ord.status] || STATUS_BADGE_MAP.pending
-                              }`}
-                            >
-                              {STATUS_LABEL_MAP[ord.status] || ord.status}
-                            </span>
-                          </td>
-
-                          <td className="py-3.5 px-4" onClick={(e) => e.stopPropagation()}>
-                            {ord.trackingNumber ? (
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-mono text-xs text-gray-300 bg-gray-900 px-2 py-0.5 rounded border border-gray-800">
-                                  {ord.carrier ? `${ord.carrier}: ` : ''}
-                                  {ord.trackingNumber}
-                                </span>
-                                <button
-                                  onClick={() => handleCopyTracking(ord.trackingNumber)}
-                                  className="p-1 hover:text-white text-gray-400 transition-colors"
-                                  title="Copy Tracking Number"
-                                >
-                                  <Copy className="w-3.5 h-3.5" />
-                                </button>
+                        return (
+                          <tr
+                            key={ord._id}
+                            onClick={() => setSelectedOrderDetails(ord)}
+                            className="hover:bg-gray-900/40 transition-colors cursor-pointer"
+                          >
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              <div className="font-mono text-white text-xs font-bold">
+                                #{ord._id.slice(-8).toUpperCase()}
                               </div>
-                            ) : (
-                              <span className="text-xs text-gray-500 italic">Unassigned</span>
-                            )}
-                          </td>
+                              <div className="text-[11px] text-gray-400 mt-0.5 flex items-center gap-1">
+                                <Clock className="w-3 h-3 text-gray-500 shrink-0" />
+                                <span>
+                                  {ord.createdAt ? new Date(ord.createdAt).toLocaleDateString() : 'N/A'}
+                                </span>
+                              </div>
+                            </td>
 
-                          <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                onClick={() => setSelectedOrderDetails(ord)}
-                                className="p-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition-colors"
-                                title="Inspect Order Details"
+                            <td className="py-3.5 px-4">
+                              <div className="text-xs font-medium text-gray-200 truncate max-w-[140px]">
+                                {ord.addressSnapshot?.name || ord.user?.username || 'Customer'}
+                              </div>
+                              <div className="text-[11px] text-gray-400 truncate max-w-[140px]">
+                                {ord.user?.email || ord.addressSnapshot?.city || ''}
+                              </div>
+                            </td>
+
+                            <td className="py-3.5 px-4">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="px-2 py-0.5 rounded text-xs font-semibold bg-gray-900 border border-gray-800 text-gray-300 whitespace-nowrap shrink-0">
+                                  {itemCount} {itemCount === 1 ? 'item' : 'items'}
+                                </span>
+                                <span className="text-xs text-gray-400 truncate max-w-[140px]">
+                                  {firstItem?.title || firstItem?.product?.name || 'Merchandise'}
+                                </span>
+                              </div>
+                            </td>
+
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              <div className="font-bold text-white text-sm">
+                                ${ord.totalAmount?.toFixed(2) || '0.00'}
+                              </div>
+                              <div className="text-[10px] text-gray-500">
+                                Ship: ${((ord.shippingCents || 0) / 100).toFixed(2)}
+                              </div>
+                            </td>
+
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${
+                                  STATUS_BADGE_MAP[ord.status] || STATUS_BADGE_MAP.pending
+                                }`}
                               >
-                                <Eye className="w-3.5 h-3.5 text-gray-300" />
-                              </button>
+                                {STATUS_LABEL_MAP[ord.status] || ord.status}
+                              </span>
+                            </td>
 
-                              {ord.status === 'paid' && (
-                                <button
-                                  onClick={() => handleStatusStep(ord, 'processing')}
-                                  disabled={isFulfilling}
-                                  className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1"
-                                >
-                                  <Box className="w-3.5 h-3.5" />
-                                  <span>Pack</span>
-                                </button>
-                              )}
-
-                              {['paid', 'processing'].includes(ord.status) && (
-                                <button
-                                  onClick={() => openDispatchModal(ord)}
-                                  className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-md"
-                                >
-                                  <Truck className="w-3.5 h-3.5" />
-                                  <span>Dispatch</span>
-                                </button>
-                              )}
-
-                              {['shipped', 'out_for_delivery'].includes(ord.status) && (
-                                <>
-                                  <button
-                                    onClick={() => openCheckpointModal(ord)}
-                                    className="px-2.5 py-1 bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-200 rounded-lg text-xs font-medium flex items-center gap-1"
-                                    title="Add Tracking Checkpoint"
+                            <td className="py-3.5 px-4" onClick={(e) => e.stopPropagation()}>
+                              {ord.trackingNumber ? (
+                                <div className="flex items-center gap-1.5 max-w-[190px]">
+                                  <span
+                                    title={`${ord.carrier ? `${ord.carrier}: ` : ''}${ord.trackingNumber}`}
+                                    className="font-mono text-xs text-gray-300 bg-gray-900 px-2 py-0.5 rounded border border-gray-800 truncate"
                                   >
-                                    <Navigation className="w-3 h-3 text-[#FF725E]" />
-                                    <span>Update</span>
+                                    {ord.carrier ? `${ord.carrier}: ` : ''}
+                                    {ord.trackingNumber}
+                                  </span>
+                                  <button
+                                    onClick={() => handleCopyTracking(ord.trackingNumber)}
+                                    className="p-1 hover:text-white text-gray-400 transition-colors shrink-0"
+                                    title="Copy Tracking Number"
+                                  >
+                                    <Copy className="w-3.5 h-3.5" />
                                   </button>
-                                  {ord.status === 'shipped' && (
+                                </div>
+                              ) : (
+                                <span className="text-xs text-gray-500 italic whitespace-nowrap">Unassigned</span>
+                              )}
+                            </td>
+
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  onClick={() => setSelectedOrderDetails(ord)}
+                                  className="p-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition-colors"
+                                  title="Inspect Order Details"
+                                >
+                                  <Eye className="w-3.5 h-3.5 text-gray-300" />
+                                </button>
+
+                                {ord.status === 'paid' && (
+                                  <button
+                                    onClick={() => handleStatusStep(ord, 'processing')}
+                                    disabled={isFulfilling}
+                                    className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1"
+                                  >
+                                    <Box className="w-3.5 h-3.5" />
+                                    <span>Pack</span>
+                                  </button>
+                                )}
+
+                                {['paid', 'processing'].includes(ord.status) && (
+                                  <button
+                                    onClick={() => openDispatchModal(ord)}
+                                    className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-md"
+                                  >
+                                    <Truck className="w-3.5 h-3.5" />
+                                    <span>Dispatch</span>
+                                  </button>
+                                )}
+
+                                {['shipped', 'out_for_delivery'].includes(ord.status) && (
+                                  <>
                                     <button
-                                      onClick={() => handleStatusStep(ord, 'out_for_delivery')}
-                                      className="px-2.5 py-1 bg-orange-600 hover:bg-orange-500 text-white rounded-lg text-xs font-semibold"
+                                      onClick={() => openCheckpointModal(ord)}
+                                      className="px-2.5 py-1 bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-200 rounded-lg text-xs font-medium flex items-center gap-1"
+                                      title="Add Tracking Checkpoint"
                                     >
-                                      Out
+                                      <Navigation className="w-3 h-3 text-[#FF725E]" />
+                                      <span>Update</span>
                                     </button>
-                                  )}
-                                  <button
-                                    onClick={() => setOrderToDeliver(ord)}
-                                    className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1"
-                                  >
-                                    <CheckCircle2 className="w-3.5 h-3.5" />
-                                    <span>Deliver</span>
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                                    {ord.status === 'shipped' && (
+                                      <button
+                                        onClick={() => handleStatusStep(ord, 'out_for_delivery')}
+                                        className="px-2.5 py-1 bg-orange-600 hover:bg-orange-500 text-white rounded-lg text-xs font-semibold"
+                                      >
+                                        Out
+                                      </button>
+                                    )}
+                                    <button
+                                      onClick={() => setOrderToDeliver(ord)}
+                                      className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1"
+                                    >
+                                      <CheckCircle2 className="w-3.5 h-3.5" />
+                                      <span>Deliver</span>
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-          )}
-        </>
-      )}
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Comprehensive Order Details Inspection Modal */}
       {selectedOrderDetails && (
-        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <div className="bg-gray-950 border border-gray-800 rounded-2xl p-6 sm:p-8 w-full max-w-2xl my-8 shadow-2xl relative">
-            <button
-              onClick={() => setSelectedOrderDetails(null)}
-              className="absolute top-5 right-5 p-1 text-gray-400 hover:text-white rounded-lg transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            {/* Modal Header */}
-            <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-800">
-              <div className="w-10 h-10 rounded-xl bg-[#FF725E]/10 border border-[#FF725E]/20 flex items-center justify-center text-[#FF725E]">
-                <Package className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-lg font-bold font-lexend text-white">
-                    Order #{selectedOrderDetails._id.slice(-8).toUpperCase()}
-                  </h3>
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                      STATUS_BADGE_MAP[selectedOrderDetails.status] || STATUS_BADGE_MAP.pending
-                    }`}
-                  >
-                    {STATUS_LABEL_MAP[selectedOrderDetails.status] || selectedOrderDetails.status}
-                  </span>
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-gray-950 border border-gray-800 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            {/* Sticky Modal Header */}
+            <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-gray-800 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[#FF725E]/10 border border-[#FF725E]/20 flex items-center justify-center text-[#FF725E] shrink-0">
+                  <Package className="w-5 h-5" />
                 </div>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  Placed on {new Date(selectedOrderDetails.createdAt).toLocaleString()}
-                </p>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-lg font-bold font-lexend text-white">
+                      Order #{selectedOrderDetails._id.slice(-8).toUpperCase()}
+                    </h3>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${
+                        STATUS_BADGE_MAP[selectedOrderDetails.status] || STATUS_BADGE_MAP.pending
+                      }`}
+                    >
+                      {STATUS_LABEL_MAP[selectedOrderDetails.status] || selectedOrderDetails.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-400 mt-0.5">
+                    Placed on {new Date(selectedOrderDetails.createdAt).toLocaleString()}
+                  </p>
+                </div>
               </div>
+              <button
+                onClick={() => setSelectedOrderDetails(null)}
+                className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-800/80 rounded-lg transition-colors shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            <div className="space-y-5 text-sm">
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 text-sm min-h-0">
               {/* Customer & Delivery Address */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-4 rounded-xl bg-gray-900/60 border border-gray-800/80">
+                <div className="p-4 rounded-xl bg-gray-900/60 border border-gray-800/80 min-w-0">
                   <div className="flex items-center gap-2 mb-2 text-[#FF725E] font-semibold text-xs uppercase tracking-wider">
-                    <User className="w-4 h-4" />
+                    <User className="w-4 h-4 shrink-0" />
                     <span>Customer Details</span>
                   </div>
-                  <p className="text-white font-medium">
+                  <p className="text-white font-medium break-words">
                     {selectedOrderDetails.addressSnapshot?.name ||
                       selectedOrderDetails.user?.username ||
                       'Customer'}
                   </p>
-                  <p className="text-xs text-gray-400 mt-0.5">
+                  <p className="text-xs text-gray-400 mt-0.5 break-all">
                     {selectedOrderDetails.user?.email || 'N/A'}
                   </p>
                   {selectedOrderDetails.addressSnapshot?.phoneNumber && (
@@ -648,13 +748,13 @@ const PaymentOrders = () => {
                   )}
                 </div>
 
-                <div className="p-4 rounded-xl bg-gray-900/60 border border-gray-800/80">
+                <div className="p-4 rounded-xl bg-gray-900/60 border border-gray-800/80 min-w-0">
                   <div className="flex items-center gap-2 mb-2 text-emerald-400 font-semibold text-xs uppercase tracking-wider">
-                    <MapPin className="w-4 h-4" />
+                    <MapPin className="w-4 h-4 shrink-0" />
                     <span>Shipping Destination</span>
                   </div>
                   {selectedOrderDetails.addressSnapshot ? (
-                    <div className="text-xs text-gray-300 space-y-0.5">
+                    <div className="text-xs text-gray-300 space-y-0.5 break-words">
                       <p className="font-semibold text-white">
                         {selectedOrderDetails.addressSnapshot.street}
                       </p>
@@ -684,7 +784,7 @@ const PaymentOrders = () => {
                 <div className="divide-y divide-gray-800/60 border border-gray-800/80 rounded-xl overflow-hidden bg-gray-900/40">
                   {selectedOrderDetails.items?.map((item, idx) => (
                     <div key={idx} className="p-3.5 flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
                         <div className="w-10 h-10 rounded-lg bg-gray-900 border border-gray-800 overflow-hidden flex-shrink-0 flex items-center justify-center">
                           {item.product?.images?.[0] ? (
                             <img
@@ -713,7 +813,7 @@ const PaymentOrders = () => {
                           </p>
                         </div>
                       </div>
-                      <span className="font-bold text-white text-xs">
+                      <span className="font-bold text-white text-xs shrink-0">
                         $
                         {(
                           (item.quantity || 1) *
@@ -727,55 +827,55 @@ const PaymentOrders = () => {
 
               {/* Price Breakdown */}
               <div className="p-4 rounded-xl bg-gray-900/60 border border-gray-800/80 space-y-1.5 text-xs">
-                <div className="flex justify-between text-gray-400">
+                <div className="flex justify-between gap-4 text-gray-400">
                   <span>Subtotal</span>
-                  <span className="text-gray-200">
+                  <span className="text-gray-200 shrink-0">
                     ${((selectedOrderDetails.subtotalCents || 0) / 100).toFixed(2)}
                   </span>
                 </div>
                 {Boolean(selectedOrderDetails.discountCents) && (
-                  <div className="flex justify-between text-emerald-400">
-                    <span>
+                  <div className="flex justify-between gap-4 text-emerald-400">
+                    <span className="min-w-0 truncate">
                       Discount{' '}
                       {selectedOrderDetails.couponCode ? `(${selectedOrderDetails.couponCode})` : ''}
                     </span>
-                    <span>-${(selectedOrderDetails.discountCents / 100).toFixed(2)}</span>
+                    <span className="shrink-0">-${(selectedOrderDetails.discountCents / 100).toFixed(2)}</span>
                   </div>
                 )}
                 {(selectedOrderDetails.shippingEnabled !== false ||
                   (selectedOrderDetails.shippingCents || 0) > 0) && (
-                  <div className="flex justify-between text-gray-400">
-                    <span>{selectedOrderDetails.shippingLabel || 'US Standard Shipping'}</span>
-                    <span className="text-gray-200">
+                  <div className="flex justify-between gap-4 text-gray-400">
+                    <span className="min-w-0 truncate">{selectedOrderDetails.shippingLabel || 'US Standard Shipping'}</span>
+                    <span className="text-gray-200 shrink-0">
                       ${((selectedOrderDetails.shippingCents || 0) / 100).toFixed(2)}
                     </span>
                   </div>
                 )}
                 {(selectedOrderDetails.taxEnabled !== false ||
                   (selectedOrderDetails.taxCents || 0) > 0) && (
-                  <div className="flex justify-between text-gray-400">
-                    <span>{selectedOrderDetails.taxLabel || 'Estimated Sales Tax'}</span>
-                    <span className="text-gray-200">
+                  <div className="flex justify-between gap-4 text-gray-400">
+                    <span className="min-w-0 truncate">{selectedOrderDetails.taxLabel || 'Estimated Sales Tax'}</span>
+                    <span className="text-gray-200 shrink-0">
                       ${((selectedOrderDetails.taxCents || 0) / 100).toFixed(2)}
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between text-sm font-bold text-white pt-2 border-t border-gray-800">
+                <div className="flex justify-between gap-4 text-sm font-bold text-white pt-2 border-t border-gray-800">
                   <span>Total (USD)</span>
-                  <span className="text-[#FF725E]">${selectedOrderDetails.totalAmount?.toFixed(2)}</span>
+                  <span className="text-[#FF725E] shrink-0">${selectedOrderDetails.totalAmount?.toFixed(2)}</span>
                 </div>
               </div>
 
               {/* Tracking Info Box */}
               {(selectedOrderDetails.trackingNumber || selectedOrderDetails.courierProvider) && (
                 <div className="p-3.5 rounded-xl bg-gray-900/80 border border-gray-800 flex flex-wrap items-center justify-between gap-3">
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="text-[11px] text-gray-400 uppercase font-semibold">
                       Logistics ({selectedOrderDetails.courierProvider || 'manual'}) ·{' '}
                       {selectedOrderDetails.carrier || 'Carrier Pending'}
                     </p>
                     {selectedOrderDetails.trackingNumber && (
-                      <p className="font-mono text-sm font-bold text-white mt-0.5">
+                      <p className="font-mono text-sm font-bold text-white mt-0.5 break-all">
                         {selectedOrderDetails.trackingNumber}
                       </p>
                     )}
@@ -785,7 +885,7 @@ const PaymentOrders = () => {
                       </p>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     {selectedOrderDetails.trackingUrl && (
                       <a
                         href={selectedOrderDetails.trackingUrl}
@@ -872,87 +972,95 @@ const PaymentOrders = () => {
                   )}
                 </div>
               </div>
+            </div>
 
-              {/* Action Buttons */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-gray-800">
-                <div>
-                  {['pending', 'paid', 'processing'].includes(selectedOrderDetails.status) && (
-                    <button
-                      onClick={() => setOrderToCancel(selectedOrderDetails)}
-                      className="px-3.5 py-2 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/40 text-rose-300 text-xs font-semibold"
-                    >
-                      Cancel Order
-                    </button>
-                  )}
-                </div>
+            {/* Sticky Modal Footer Action Buttons */}
+            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-gray-800 bg-gray-950 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handlePrintPackingSlip(selectedOrderDetails)}
+                  className="px-3 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-200 text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <Printer className="w-3.5 h-3.5 text-gray-300" />
+                  <span>Packing Slip</span>
+                </button>
+                {['pending', 'paid', 'processing'].includes(selectedOrderDetails.status) && (
+                  <button
+                    onClick={() => setOrderToCancel(selectedOrderDetails)}
+                    className="px-3.5 py-2 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/40 text-rose-300 text-xs font-semibold"
+                  >
+                    Cancel Order
+                  </button>
+                )}
+              </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {selectedOrderDetails.status === 'paid' && (
-                    <button
-                      onClick={() => handleStatusStep(selectedOrderDetails, 'processing')}
-                      disabled={isFulfilling}
-                      className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5"
-                    >
-                      <Box className="w-3.5 h-3.5" />
-                      <span>Start Packing</span>
-                    </button>
-                  )}
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedOrderDetails.status === 'paid' && (
+                  <button
+                    onClick={() => handleStatusStep(selectedOrderDetails, 'processing')}
+                    disabled={isFulfilling}
+                    className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <Box className="w-3.5 h-3.5" />
+                    <span>Start Packing</span>
+                  </button>
+                )}
 
-                  {['paid', 'processing'].includes(selectedOrderDetails.status) && (
-                    <button
-                      onClick={() => openDispatchModal(selectedOrderDetails)}
-                      className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5"
-                    >
-                      <Truck className="w-3.5 h-3.5" />
-                      <span>Dispatch / Ship</span>
-                    </button>
-                  )}
+                {['paid', 'processing'].includes(selectedOrderDetails.status) && (
+                  <button
+                    onClick={() => openDispatchModal(selectedOrderDetails)}
+                    className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <Truck className="w-3.5 h-3.5" />
+                    <span>Dispatch / Ship</span>
+                  </button>
+                )}
 
-                  {selectedOrderDetails.status === 'shipped' && (
-                    <button
-                      onClick={() => handleStatusStep(selectedOrderDetails, 'out_for_delivery')}
-                      disabled={isFulfilling}
-                      className="px-3.5 py-2 bg-orange-600 hover:bg-orange-500 text-white rounded-xl text-xs font-semibold"
-                    >
-                      Out for Delivery
-                    </button>
-                  )}
+                {selectedOrderDetails.status === 'shipped' && (
+                  <button
+                    onClick={() => handleStatusStep(selectedOrderDetails, 'out_for_delivery')}
+                    disabled={isFulfilling}
+                    className="px-3.5 py-2 bg-orange-600 hover:bg-orange-500 text-white rounded-xl text-xs font-semibold"
+                  >
+                    Out for Delivery
+                  </button>
+                )}
 
-                  {['shipped', 'out_for_delivery'].includes(selectedOrderDetails.status) && (
-                    <button
-                      onClick={() => setOrderToDeliver(selectedOrderDetails)}
-                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Confirm Delivery</span>
-                    </button>
-                  )}
+                {['shipped', 'out_for_delivery'].includes(selectedOrderDetails.status) && (
+                  <button
+                    onClick={() => setOrderToDeliver(selectedOrderDetails)}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Confirm Delivery</span>
+                  </button>
+                )}
 
-                  {['paid', 'processing', 'shipped', 'out_for_delivery', 'delivered'].includes(
-                    selectedOrderDetails.status
-                  ) && (
-                    <button
-                      onClick={() => setOrderToRefund(selectedOrderDetails)}
-                      className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5"
-                    >
-                      <DollarSign className="w-3.5 h-3.5" />
-                      <span>Refund</span>
-                    </button>
-                  )}
+                {['paid', 'processing', 'shipped', 'out_for_delivery', 'delivered'].includes(
+                  selectedOrderDetails.status
+                ) && (
+                  <button
+                    onClick={() => setOrderToRefund(selectedOrderDetails)}
+                    className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <DollarSign className="w-3.5 h-3.5" />
+                    <span>Refund</span>
+                  </button>
+                )}
 
-                  {['processing', 'shipped', 'out_for_delivery', 'delivered'].includes(
-                    selectedOrderDetails.status
-                  ) && (
-                    <button
-                      onClick={() => handleSendPush(selectedOrderDetails)}
-                      disabled={isNotifying}
-                      className="px-3.5 py-2 bg-gray-900 hover:bg-gray-800 border border-gray-800 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5"
-                    >
-                      <Bell className="w-3.5 h-3.5 text-[#FF725E]" />
-                      <span>Push Alert</span>
-                    </button>
-                  )}
-                </div>
+                {['processing', 'shipped', 'out_for_delivery', 'delivered'].includes(
+                  selectedOrderDetails.status
+                ) && (
+                  <button
+                    onClick={() => handleSendPush(selectedOrderDetails)}
+                    disabled={isNotifying}
+                    className="px-3.5 py-2 bg-gray-900 hover:bg-gray-800 border border-gray-800 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <Bell className="w-3.5 h-3.5 text-[#FF725E]" />
+                    <span>Push Alert</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -961,8 +1069,8 @@ const PaymentOrders = () => {
 
       {/* Dispatch / Mark Shipped Modal */}
       {dispatchOrder && (
-        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <div className="bg-gray-950 border border-gray-800 rounded-2xl p-6 sm:p-8 w-full max-w-md shadow-2xl">
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-gray-950 border border-gray-800 rounded-2xl p-6 sm:p-7 w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl">
             <h2 className="text-xl font-bold font-lexend text-white mb-1">
               Dispatch Order #{dispatchOrder._id.slice(-6).toUpperCase()}
             </h2>
@@ -1088,7 +1196,7 @@ const PaymentOrders = () => {
       {/* Add Tracking Checkpoint Modal */}
       {checkpointOrder && (
         <div className="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-950 border border-gray-800 rounded-2xl p-6 w-full max-w-md shadow-2xl">
+          <div className="bg-gray-950 border border-gray-800 rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl">
             <h2 className="text-lg font-bold font-lexend text-white mb-1">
               Add Tracking Checkpoint
             </h2>

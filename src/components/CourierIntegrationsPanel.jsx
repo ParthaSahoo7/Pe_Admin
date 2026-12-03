@@ -195,15 +195,15 @@ const CourierIntegrationsPanel = () => {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-gray-900/60 border border-gray-800">
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
           <div className="w-10 h-10 rounded-xl bg-[#FF725E]/10 border border-[#FF725E]/20 flex items-center justify-center text-[#FF725E] flex-shrink-0">
             <Plug className="w-5 h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-base font-bold font-lexend text-white">
               Pluggable Courier & Logistics Architecture
             </h2>
-            <p className="text-xs text-gray-400 mt-1 max-w-2xl">
+            <p className="text-xs text-gray-400 mt-1 max-w-2xl leading-relaxed">
               Use <span className="text-white font-semibold">Manual Dispatch</span> today without external dependencies, or connect{' '}
               <span className="text-white font-semibold">Custom REST/Webhook</span>,{' '}
               <span className="text-white font-semibold">Shippo</span>,{' '}
@@ -216,121 +216,126 @@ const CourierIntegrationsPanel = () => {
 
         <button
           onClick={openNewCustom}
-          className="px-4 py-2.5 bg-[#FF725E] hover:bg-[#ff5d46] text-white rounded-xl text-xs font-semibold flex items-center gap-2 self-start sm:self-center whitespace-nowrap shadow-lg shadow-[#FF725E]/20"
+          className="px-4 py-2.5 bg-[#FF725E] hover:bg-[#ff5d46] text-white rounded-xl text-xs font-semibold flex items-center gap-2 self-start sm:self-center whitespace-nowrap shrink-0 shadow-lg shadow-[#FF725E]/20"
         >
           <Plus className="w-4 h-4" />
           <span>Add Custom Courier</span>
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         {couriers.map((c) => {
           const webhookUrl = `${webhookBase}/store/courier-webhook/${c.providerKey}`;
           return (
             <div
               key={c.providerKey}
-              className={`p-5 rounded-2xl border transition-colors ${
+              className={`p-5 rounded-2xl border transition-colors min-w-0 flex flex-col justify-between ${
                 c.isDefault
                   ? 'bg-gray-900/90 border-[#FF725E]/50'
                   : 'bg-gray-950/90 border-gray-800/80'
               }`}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm font-bold text-white">{c.displayName}</h3>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase border ${
-                        c.isEnabled
-                          ? 'bg-emerald-950/50 text-emerald-300 border-emerald-800/60'
-                          : 'bg-gray-900 text-gray-400 border-gray-700'
-                      }`}
-                    >
-                      {c.isEnabled ? 'Active' : 'Disabled'}
-                    </span>
-                    {c.isDefault && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-[#FF725E]/15 text-[#FF725E] border border-[#FF725E]/30">
-                        Default
+              <div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-bold text-white">{c.displayName}</h3>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase border whitespace-nowrap ${
+                          c.isEnabled
+                            ? 'bg-emerald-950/50 text-emerald-300 border-emerald-800/60'
+                            : 'bg-gray-900 text-gray-400 border-gray-700'
+                        }`}
+                      >
+                        {c.isEnabled ? 'Active' : 'Disabled'}
                       </span>
-                    )}
-                    {c.providerKey !== 'manual' && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-gray-900 text-gray-300 border border-gray-800">
-                        {c.mode}
-                      </span>
-                    )}
+                      {c.isDefault && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-[#FF725E]/15 text-[#FF725E] border border-[#FF725E]/30 whitespace-nowrap">
+                          Default
+                        </span>
+                      )}
+                      {c.providerKey !== 'manual' && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-gray-900 text-gray-300 border border-gray-800 whitespace-nowrap">
+                          {c.mode}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">{c.description}</p>
                   </div>
-                  <p className="text-xs text-gray-400 mt-1.5">{c.description}</p>
+
+                  {!c.isBuiltIn && (
+                    <button
+                      onClick={() => setConfirmDeleteKey(c.providerKey)}
+                      className="p-1.5 text-gray-500 hover:text-rose-400 rounded-lg transition-colors shrink-0"
+                      title="Delete custom courier"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
 
-                {!c.isBuiltIn && (
-                  <button
-                    onClick={() => setConfirmDeleteKey(c.providerKey)}
-                    className="p-1.5 text-gray-500 hover:text-rose-400 rounded-lg transition-colors"
-                    title="Delete custom courier"
+                {c.providerKey !== 'manual' && (
+                  <div className="mt-4 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-3 text-gray-400">
+                      <span className="shrink-0">Endpoint:</span>
+                      <span
+                        title={c.config?.endpointUrl || ''}
+                        className="font-mono text-gray-300 truncate min-w-0 flex-1 text-right"
+                      >
+                        {c.config?.endpointUrl || 'Not configured'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 text-gray-400">
+                      <span className="shrink-0">Credentials:</span>
+                      <span className="font-mono text-gray-300 truncate min-w-0 text-right">
+                        {c.credentialsMeta?.hasApiKey
+                          ? `Key ${c.credentialsMeta.apiKeyMasked}`
+                          : 'No API key set'}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800/80 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
+                          Incoming Tracking Webhook
+                        </p>
+                        <p className="font-mono text-[11px] text-gray-300 truncate">{webhookUrl}</p>
+                      </div>
+                      <button
+                        onClick={() => handleCopyWebhook(c.providerKey)}
+                        className="p-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 flex-shrink-0"
+                        title="Copy Webhook URL"
+                      >
+                        {copiedWebhook === c.providerKey ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {c.lastTestMessage && (
+                  <div
+                    className={`mt-3 text-[11px] flex items-start gap-1.5 ${
+                      c.lastTestStatus === 'ok' ? 'text-emerald-400' : 'text-amber-400'
+                    }`}
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                    {c.lastTestStatus === 'ok' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+                    )}
+                    <span className="break-words">{c.lastTestMessage}</span>
+                  </div>
                 )}
               </div>
 
-              {c.providerKey !== 'manual' && (
-                <div className="mt-4 space-y-2 text-xs">
-                  <div className="flex items-center justify-between text-gray-400">
-                    <span>Endpoint:</span>
-                    <span className="font-mono text-gray-300 truncate max-w-[260px]">
-                      {c.config?.endpointUrl || 'Not configured'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-gray-400">
-                    <span>Credentials:</span>
-                    <span className="font-mono text-gray-300">
-                      {c.credentialsMeta?.hasApiKey
-                        ? `Key ${c.credentialsMeta.apiKeyMasked}`
-                        : 'No API key set'}
-                    </span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800/80 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
-                        Incoming Tracking Webhook
-                      </p>
-                      <p className="font-mono text-[11px] text-gray-300 truncate">{webhookUrl}</p>
-                    </div>
-                    <button
-                      onClick={() => handleCopyWebhook(c.providerKey)}
-                      className="p-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 flex-shrink-0"
-                      title="Copy Webhook URL"
-                    >
-                      {copiedWebhook === c.providerKey ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {c.lastTestMessage && (
-                <div
-                  className={`mt-3 text-[11px] flex items-center gap-1.5 ${
-                    c.lastTestStatus === 'ok' ? 'text-emerald-400' : 'text-amber-400'
-                  }`}
-                >
-                  {c.lastTestStatus === 'ok' ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
-                  ) : (
-                    <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-                  )}
-                  <span>{c.lastTestMessage}</span>
-                </div>
-              )}
-
               <div className="mt-4 pt-3 border-t border-gray-800/70 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={() => openConfigure(c)}
-                    className="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-700 text-xs font-medium text-white flex items-center gap-1.5"
+                    className="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-700 text-xs font-medium text-white flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <Sliders className="w-3.5 h-3.5 text-[#FF725E]" />
                     <span>Configure</span>
@@ -338,18 +343,18 @@ const CourierIntegrationsPanel = () => {
                   <button
                     onClick={() => handleTest(c.providerKey)}
                     disabled={isTesting}
-                    className="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-800 text-xs font-medium text-gray-300 flex items-center gap-1.5"
+                    className="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-800 text-xs font-medium text-gray-300 flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isTesting ? 'animate-spin' : ''}`} />
                     <span>Test</span>
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {!c.isDefault && (
                     <button
                       onClick={() => handleSetDefault(c)}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#FF725E]/10 hover:bg-[#FF725E]/20 border border-[#FF725E]/30 text-xs font-semibold text-[#FF725E]"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#FF725E]/10 hover:bg-[#FF725E]/20 border border-[#FF725E]/30 text-xs font-semibold text-[#FF725E] whitespace-nowrap"
                     >
                       Set Default
                     </button>
@@ -357,7 +362,7 @@ const CourierIntegrationsPanel = () => {
                   {c.providerKey !== 'manual' && (
                     <button
                       onClick={() => handleQuickToggle(c)}
-                      className="px-2.5 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-800 text-xs font-medium text-gray-300"
+                      className="px-2.5 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-800 text-xs font-medium text-gray-300 whitespace-nowrap"
                     >
                       {c.isEnabled ? 'Disable' : 'Enable'}
                     </button>
@@ -371,8 +376,8 @@ const CourierIntegrationsPanel = () => {
 
       {/* Configure / Create Courier Modal */}
       {editing && (
-        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <div className="bg-gray-950 border border-gray-800 rounded-2xl p-6 w-full max-w-lg my-8 shadow-2xl relative">
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-gray-950 border border-gray-800 rounded-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl relative">
             <button
               onClick={() => setEditing(null)}
               className="absolute top-5 right-5 p-1 text-gray-400 hover:text-white"

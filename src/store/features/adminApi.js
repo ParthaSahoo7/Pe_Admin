@@ -31,6 +31,10 @@ export const adminApi = createApi({
     'Coupons',
     'Couriers',
     'StoreSettings',
+    'PlatformSettings',
+    'Diagnostics',
+    'Reviews',
+    'Sessions',
   ],
   endpoints: (builder) => ({
     // Dashboard & Overview
@@ -733,6 +737,101 @@ export const adminApi = createApi({
       invalidatesTags: ['Coupons', 'Audit'],
       transformResponse: (res) => res.data,
     }),
+
+    // Platform Settings, Diagnostics, Reviews & Security
+    getPlatformSettings: builder.query({
+      query: () => '/admin/platform-settings',
+      providesTags: ['PlatformSettings'],
+      transformResponse: (res) => res.data,
+    }),
+    updatePlatformSettings: builder.mutation({
+      query: (body) => ({
+        url: '/admin/platform-settings',
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['PlatformSettings', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    getSystemDiagnostics: builder.query({
+      query: () => '/admin/diagnostics',
+      providesTags: ['Diagnostics', 'AdminMedia'],
+      transformResponse: (res) => res.data,
+    }),
+    sendTestEmail: builder.mutation({
+      query: (body = {}) => ({
+        url: '/admin/diagnostics/test-email',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (res) => res.data,
+    }),
+    sendTestPush: builder.mutation({
+      query: (body = {}) => ({
+        url: '/admin/diagnostics/test-push',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (res) => res.data,
+    }),
+    getAdminReviews: builder.query({
+      query: ({ filter = 'all', search = '' } = {}) => {
+        const sp = new URLSearchParams();
+        if (filter) sp.set('filter', filter);
+        if (search.trim()) sp.set('search', search.trim());
+        const qs = sp.toString();
+        return `/admin/reviews${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['Reviews'],
+      transformResponse: (res) => res.data || [],
+    }),
+    moderateAdminReview: builder.mutation({
+      query: ({ id, ...patch }) => ({
+        url: `/admin/reviews/${id}`,
+        method: 'PATCH',
+        body: patch,
+      }),
+      invalidatesTags: ['Reviews', 'Products', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    deleteAdminReview: builder.mutation({
+      query: (id) => ({
+        url: `/admin/reviews/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Reviews', 'Products', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    updateAdminUserPermissions: builder.mutation({
+      query: ({ id, adminPermissions }) => ({
+        url: `/admin/users/${id}/permissions`,
+        method: 'PATCH',
+        body: { adminPermissions },
+      }),
+      invalidatesTags: ['Users', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    changeAdminPassword: builder.mutation({
+      query: (body) => ({
+        url: '/admin/account/change-password',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (res) => res.data,
+    }),
+    getAdminSessions: builder.query({
+      query: () => '/admin/account/sessions',
+      providesTags: ['Sessions'],
+      transformResponse: (res) => res.data || [],
+    }),
+    revokeAdminSession: builder.mutation({
+      query: (sessionId) => ({
+        url: `/admin/account/sessions/${sessionId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Sessions'],
+      transformResponse: (res) => res.data,
+    }),
   }),
 });
 
@@ -822,4 +921,16 @@ export const {
   useCreateCouponMutation,
   useUpdateCouponMutation,
   useDeleteCouponMutation,
+  useGetPlatformSettingsQuery,
+  useUpdatePlatformSettingsMutation,
+  useGetSystemDiagnosticsQuery,
+  useSendTestEmailMutation,
+  useSendTestPushMutation,
+  useGetAdminReviewsQuery,
+  useModerateAdminReviewMutation,
+  useDeleteAdminReviewMutation,
+  useUpdateAdminUserPermissionsMutation,
+  useChangeAdminPasswordMutation,
+  useGetAdminSessionsQuery,
+  useRevokeAdminSessionMutation,
 } = adminApi;

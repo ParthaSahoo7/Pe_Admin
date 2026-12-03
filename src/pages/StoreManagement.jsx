@@ -27,6 +27,7 @@ import {
 import { toast } from 'react-toastify';
 import Loader from '../components/Loader';
 import ConfirmationModal from '../components/ConfirmationModal';
+import ReviewModerationPanel from '../components/store/ReviewModerationPanel';
 import {
   useGetProductsQuery,
   useCreateProductMutation,
@@ -34,6 +35,7 @@ import {
   useDeleteProductMutation,
   useGetProductImagePresignedUrlMutation,
   useGetAdminArtistsQuery,
+  useGetStoreSettingsQuery,
 } from '../store/features/adminApi';
 
 // Comprehensive color dictionary covering presets, common apparel colors, and seed names
@@ -255,7 +257,11 @@ const PHOTO_SLOTS = [
 const StoreManagement = () => {
   const { data: products, isLoading, error } = useGetProductsQuery();
   const { data: artistsData } = useGetAdminArtistsQuery();
+  const { data: storeSettings } = useGetStoreSettingsQuery();
+  const lowStockThreshold = Math.max(0, Number(storeSettings?.lowStockThreshold ?? 5));
   const artists = Array.isArray(artistsData) ? artistsData : artistsData?.artists || [];
+
+  const [storeTab, setStoreTab] = useState('catalog'); // 'catalog' | 'reviews'
 
   const [createProduct, { isLoading: isCreating }] = useCreateProductMutation();
   const [updateProduct, { isLoading: isUpdating }] = useUpdateProductMutation();
@@ -811,6 +817,7 @@ const StoreManagement = () => {
     const matchesStock =
       stockFilter === 'All' ||
       (stockFilter === 'in_stock' && prod.stock > 0) ||
+      (stockFilter === 'low_stock' && prod.stock > 0 && prod.stock <= lowStockThreshold) ||
       (stockFilter === 'out_of_stock' && prod.stock <= 0);
 
     return matchesSearch && matchesCategory && matchesArtist && matchesStock;
@@ -820,6 +827,7 @@ const StoreManagement = () => {
   const totalProductsCount = productList.length;
   const activeProductsCount = productList.filter((p) => p.isActive !== false).length;
   const outOfStockCount = productList.filter((p) => p.stock <= 0).length;
+  const lowStockCount = productList.filter((p) => p.stock > 0 && p.stock <= lowStockThreshold).length;
   const totalInventoryValue = productList.reduce(
     (acc, p) => acc + (Number(p.price) || 0) * (p.stock || 0),
     0
@@ -1722,22 +1730,52 @@ const StoreManagement = () => {
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold font-lexend text-white">Store & Merchandise</h1>
           <p className="text-xs text-gray-400 mt-1">
-            Manage official artist gear, apparel drops, stock levels, and multi-photo colorway galleries
+            Manage official artist gear, stock alerts, colorway galleries, and customer product reviews
           </p>
         </div>
 
-        <button
-          onClick={handleOpenCreate}
-          className="px-5 py-2.5 bg-[#FF725E] hover:bg-[#ff5d46] text-white rounded-xl text-xs font-semibold shadow-lg shadow-[#FF725E]/20 flex items-center justify-center gap-2 transition-all self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add New Product</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-3 self-start lg:self-auto">
+          <div className="inline-flex items-center gap-1 bg-gray-900 p-1 rounded-xl border border-gray-800">
+            <button
+              type="button"
+              onClick={() => setStoreTab('catalog')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                storeTab === 'catalog' ? 'bg-[#FF725E] text-white' : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              Products Catalog
+            </button>
+            <button
+              type="button"
+              onClick={() => setStoreTab('reviews')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                storeTab === 'reviews' ? 'bg-[#FF725E] text-white' : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              Reviews Moderation
+            </button>
+          </div>
+
+          {storeTab === 'catalog' && (
+            <button
+              onClick={handleOpenCreate}
+              className="px-5 py-2.5 bg-[#FF725E] hover:bg-[#ff5d46] text-white rounded-xl text-xs font-semibold shadow-lg shadow-[#FF725E]/20 flex items-center justify-center gap-2 transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add New Product</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {storeTab === 'reviews' ? (
+        <ReviewModerationPanel />
+      ) : (
+        <>
 
       {/* KPI Metrics Dashboard Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1761,11 +1799,16 @@ const StoreManagement = () => {
 
         <div className="bg-gray-950 border border-gray-800 rounded-xl p-4">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs text-gray-400">Out of Stock</span>
+            <span className="text-xs text-gray-400">Stock Alerts</span>
             <AlertTriangle className="w-4 h-4 text-rose-400" />
           </div>
-          <div className="text-2xl font-bold font-lexend text-rose-400">{outOfStockCount}</div>
-          <p className="text-[11px] text-gray-500 mt-1">Needs restock</p>
+          <div className="text-2xl font-bold font-lexend text-rose-400">
+            {outOfStockCount}{' '}
+            <span className="text-sm font-semibold text-amber-300">/ {lowStockCount} low</span>
+          </div>
+          <p className="text-[11px] text-gray-500 mt-1">
+            Threshold: ≤ {lowStockThreshold} units
+          </p>
         </div>
 
         <div className="bg-gray-950 border border-gray-800 rounded-xl p-4">
@@ -1831,6 +1874,7 @@ const StoreManagement = () => {
           >
             <option value="All">All Stock Levels</option>
             <option value="in_stock">In Stock Only</option>
+            <option value="low_stock">Low Stock (≤ {lowStockThreshold})</option>
             <option value="out_of_stock">Out of Stock</option>
           </select>
         </div>
@@ -1979,7 +2023,7 @@ const StoreManagement = () => {
                       <td className="py-3.5 px-4">
                         <span
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
-                            p.stock > 10
+                            p.stock > lowStockThreshold
                               ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-800/60'
                               : p.stock > 0
                               ? 'bg-amber-950/60 text-amber-400 border border-amber-800/60'
@@ -1988,10 +2032,12 @@ const StoreManagement = () => {
                         >
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${
-                              p.stock > 10 ? 'bg-emerald-400' : p.stock > 0 ? 'bg-amber-400' : 'bg-rose-400'
+                              p.stock > lowStockThreshold ? 'bg-emerald-400' : p.stock > 0 ? 'bg-amber-400' : 'bg-rose-400'
                             }`}
                           />
-                          {p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'}
+                          {p.stock > 0
+                            ? `${p.stock} in stock${p.stock <= lowStockThreshold ? ' (Low)' : ''}`
+                            : 'Out of stock'}
                         </span>
                       </td>
 
@@ -2078,6 +2124,8 @@ const StoreManagement = () => {
           confirmText={isDeleting ? 'Deleting...' : 'Delete Product'}
           cancelText="Keep Product"
         />
+      )}
+        </>
       )}
     </div>
   );

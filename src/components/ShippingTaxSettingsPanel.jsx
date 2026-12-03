@@ -94,15 +94,15 @@ const ShippingTaxSettingsPanel = () => {
 
   return (
     <form onSubmit={handleSave} className="space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {/* Shipping Configuration */}
-        <div className="p-6 rounded-2xl bg-gray-950/90 border border-gray-800 space-y-4">
-          <div className="flex items-center justify-between border-b border-gray-800 pb-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+        <div className="p-6 rounded-2xl bg-gray-950/90 border border-gray-800 space-y-4 min-w-0">
+          <div className="flex flex-wrap items-start sm:items-center justify-between gap-3 border-b border-gray-800 pb-4">
+            <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
                 <Truck className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-base font-bold text-white">Shipping Configuration</h2>
                 <p className="text-xs text-gray-400">
                   Control whether US shipping is charged, its label, and flat fee.
@@ -110,7 +110,7 @@ const ShippingTaxSettingsPanel = () => {
               </div>
             </div>
 
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold whitespace-nowrap shrink-0">
               <input
                 type="checkbox"
                 checked={form.shippingEnabled}
@@ -173,13 +173,13 @@ const ShippingTaxSettingsPanel = () => {
         </div>
 
         {/* Sales Tax Configuration */}
-        <div className="p-6 rounded-2xl bg-gray-950/90 border border-gray-800 space-y-4">
-          <div className="flex items-center justify-between border-b border-gray-800 pb-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
+        <div className="p-6 rounded-2xl bg-gray-950/90 border border-gray-800 space-y-4 min-w-0">
+          <div className="flex flex-wrap items-start sm:items-center justify-between gap-3 border-b border-gray-800 pb-4">
+            <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+              <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
                 <Percent className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-base font-bold text-white">Sales Tax Configuration</h2>
                 <p className="text-xs text-gray-400">
                   Enable or hide sales tax on cart & orders and choose fixed rate or Stripe Tax.
@@ -187,7 +187,7 @@ const ShippingTaxSettingsPanel = () => {
               </div>
             </div>
 
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold whitespace-nowrap shrink-0">
               <input
                 type="checkbox"
                 checked={form.taxEnabled}
@@ -250,13 +250,13 @@ const ShippingTaxSettingsPanel = () => {
       </div>
 
       {/* Live Mobile Checkout Preview Simulator */}
-      <div className="p-6 rounded-2xl bg-gray-900/60 border border-gray-800 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-2 max-w-md">
+      <div className="p-6 rounded-2xl bg-gray-900/60 border border-gray-800 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="space-y-2 max-w-md min-w-0">
           <div className="flex items-center gap-2 text-[#FF725E] text-xs font-bold uppercase tracking-wider">
-            <Calculator className="w-4 h-4" />
+            <Calculator className="w-4 h-4 shrink-0" />
             <span>Cart Breakdown Preview</span>
           </div>
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-gray-400 leading-relaxed">
             Test how the mobile Cart Order Summary will render with a sample subtotal. Disabled charges are completely hidden from users.
           </p>
           <div className="pt-1">
@@ -272,30 +272,30 @@ const ShippingTaxSettingsPanel = () => {
           </div>
         </div>
 
-        <div className="flex-1 max-w-sm p-4 rounded-xl bg-gray-950 border border-gray-800 space-y-2 text-xs">
-          <div className="flex justify-between text-gray-300">
+        <div className="w-full lg:flex-1 lg:max-w-sm p-4 rounded-xl bg-gray-950 border border-gray-800 space-y-2 text-xs min-w-0">
+          <div className="flex justify-between gap-4 text-gray-300">
             <span>Subtotal</span>
-            <span>${(subCents / 100).toFixed(2)}</span>
+            <span className="shrink-0">${(subCents / 100).toFixed(2)}</span>
           </div>
           {form.shippingEnabled && (
-            <div className="flex justify-between text-gray-300">
-              <span>{form.shippingLabel || 'US Standard Shipping'}</span>
-              <span className={previewShippingCents === 0 ? 'text-emerald-400 font-semibold' : ''}>
+            <div className="flex justify-between gap-4 text-gray-300">
+              <span className="min-w-0 truncate">{form.shippingLabel || 'US Standard Shipping'}</span>
+              <span className={`shrink-0 ${previewShippingCents === 0 ? 'text-emerald-400 font-semibold' : ''}`}>
                 {previewShippingCents === 0 ? 'FREE' : `$${(previewShippingCents / 100).toFixed(2)}`}
               </span>
             </div>
           )}
           {form.taxEnabled && (
-            <div className="flex justify-between text-gray-300">
-              <span>
+            <div className="flex justify-between gap-4 text-gray-300">
+              <span className="min-w-0 truncate">
                 {form.taxLabel || 'Estimated Sales Tax'} ({form.taxRatePercent || 0}%)
               </span>
-              <span>${(previewTaxCents / 100).toFixed(2)}</span>
+              <span className="shrink-0">${(previewTaxCents / 100).toFixed(2)}</span>
             </div>
           )}
-          <div className="pt-2 border-t border-gray-800 flex justify-between text-sm font-bold text-white">
+          <div className="pt-2 border-t border-gray-800 flex justify-between gap-4 text-sm font-bold text-white">
             <span>Order Total</span>
-            <span className="text-[#FF725E]">${(previewTotalCents / 100).toFixed(2)}</span>
+            <span className="text-[#FF725E] shrink-0">${(previewTotalCents / 100).toFixed(2)}</span>
           </div>
         </div>
       </div>
