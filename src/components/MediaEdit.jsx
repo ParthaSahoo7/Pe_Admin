@@ -129,7 +129,7 @@ export default function MediaEdit({ mediaId, onTabChange, onSubmit }) {
       setCheckboxes({
         confirm: Boolean(media.isPublished),
         publicize: media.isActive !== false,
-        downloadEnabled: media.downloadEnabled !== false,
+        downloadEnabled: Boolean(media.downloadEnabled),
       });
 
       if (media.thumbnailUrl) {
@@ -589,7 +589,7 @@ export default function MediaEdit({ mediaId, onTabChange, onSubmit }) {
               <input
                 type="checkbox"
                 id="downloadEnabledStatus"
-                checked={checkboxes.downloadEnabled !== false}
+                checked={Boolean(checkboxes.downloadEnabled)}
                 onChange={() => handleCheckboxChange("downloadEnabled")}
                 className="w-4 h-4 accent-[#FF725E] bg-gray-800 border-gray-700 rounded"
               />
