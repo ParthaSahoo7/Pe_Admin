@@ -20,6 +20,7 @@ export const adminApi = createApi({
     'Applications',
     'AdminMedia',
     'Plans',
+    'Subscriptions',
     'Products',
     'Orders',
     'Users',
@@ -361,6 +362,61 @@ export const adminApi = createApi({
       transformResponse: (res) => res,
     }),
 
+    // Subscribers & Subscription Transactions
+    getAdminSubscriptions: builder.query({
+      query: (params = {}) => {
+        const sp = new URLSearchParams();
+        if (params.status && params.status !== 'all') sp.set('status', params.status);
+        if (params.tier && params.tier !== 'all') sp.set('tier', params.tier);
+        if (params.provider && params.provider !== 'all') sp.set('provider', params.provider);
+        if (params.search && params.search.trim()) sp.set('search', params.search.trim());
+        if (params.page) sp.set('page', params.page);
+        if (params.limit) sp.set('limit', params.limit);
+        const qs = sp.toString();
+        return `/admin/subscriptions${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['Subscriptions'],
+      transformResponse: (res) => res.data,
+    }),
+    getAdminUserSubscriptionHistory: builder.query({
+      query: (userId) => `/admin/subscriptions/${userId}`,
+      providesTags: ['Subscriptions'],
+      transformResponse: (res) => res.data,
+    }),
+    grantAdminSubscription: builder.mutation({
+      query: (body) => ({
+        url: '/admin/subscriptions/grant',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Subscriptions', 'Audit'],
+      transformResponse: (res) => res,
+    }),
+    updateAdminSubscriptionStatus: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: `/admin/subscriptions/${id}/status`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Subscriptions', 'Audit'],
+      transformResponse: (res) => res,
+    }),
+    getAdminSubscriptionTransactions: builder.query({
+      query: (params = {}) => {
+        const sp = new URLSearchParams();
+        if (params.eventType && params.eventType !== 'all') sp.set('eventType', params.eventType);
+        if (params.provider && params.provider !== 'all') sp.set('provider', params.provider);
+        if (params.status && params.status !== 'all') sp.set('status', params.status);
+        if (params.search && params.search.trim()) sp.set('search', params.search.trim());
+        if (params.page) sp.set('page', params.page);
+        if (params.limit) sp.set('limit', params.limit);
+        const qs = sp.toString();
+        return `/admin/subscription-transactions${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['Subscriptions'],
+      transformResponse: (res) => res.data,
+    }),
+
     // Store & Products
     getProducts: builder.query({
       query: (params = {}) => {
@@ -612,6 +668,13 @@ export const adminApi = createApi({
       }),
       invalidatesTags: ['Broadcasts', 'PushStats', 'Audit'],
       transformResponse: (res) => res.data,
+    }),
+    getBroadcastImagePresignedUrl: builder.mutation({
+      query: ({ filename, contentType }) => ({
+        url: '/admin/broadcasts/image-presigned',
+        method: 'POST',
+        body: { filename, contentType },
+      }),
     }),
     getHeroBanners: builder.query({
       query: () => '/admin/hero-banners',
@@ -865,6 +928,11 @@ export const {
   useCreatePlanMutation,
   useUpdatePlanMutation,
   useSeedDefaultPlansMutation,
+  useGetAdminSubscriptionsQuery,
+  useGetAdminUserSubscriptionHistoryQuery,
+  useGrantAdminSubscriptionMutation,
+  useUpdateAdminSubscriptionStatusMutation,
+  useGetAdminSubscriptionTransactionsQuery,
   useGetProductsQuery,
   useCreateProductMutation,
   useUpdateProductMutation,
@@ -898,6 +966,7 @@ export const {
   useGetBroadcastDetailsQuery,
   useSendBroadcastMutation,
   useCancelBroadcastMutation,
+  useGetBroadcastImagePresignedUrlMutation,
   useGetAnalyticsOverviewQuery,
   useGetAnalyticsMediaQuery,
   useGetAnalyticsArtistsQuery,

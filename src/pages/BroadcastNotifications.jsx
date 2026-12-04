@@ -38,6 +38,7 @@ import {
   useGetAdminArtistsQuery,
   useGetAdminMediaQuery,
   useGetProductsQuery,
+  useGetBroadcastImagePresignedUrlMutation,
   useGetBannerImagePresignedUrlMutation,
 } from '../store/features/adminApi';
 
@@ -147,6 +148,27 @@ const INITIAL_FORM = {
   scheduledAt: '',
 };
 
+const BroadcastArtwork = ({ src, alt = '', className = '', fallback }) => {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (!src || failed) {
+    return fallback ?? null;
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setFailed(true)}
+      className={className}
+    />
+  );
+};
+
 const BroadcastNotifications = () => {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
@@ -160,6 +182,7 @@ const BroadcastNotifications = () => {
   const [sendBroadcast, { isLoading: isSending }] = useSendBroadcastMutation();
   const [cancelBroadcast] = useCancelBroadcastMutation();
   const [estimateReach, { data: reachData, isLoading: isEstimating }] = useEstimatePushReachMutation();
+  const [getBroadcastImagePresignedUrl] = useGetBroadcastImagePresignedUrlMutation();
   const [getBannerPresignedUrl] = useGetBannerImagePresignedUrlMutation();
 
   const [formData, setFormData] = useState(INITIAL_FORM);
@@ -304,14 +327,24 @@ const BroadcastNotifications = () => {
     if (!file) return;
     setUploadingImage(true);
     try {
-      const presignRes = await getBannerPresignedUrl({
+      const requestPayload = {
         filename: file.name,
         contentType: file.type || 'image/jpeg',
-      }).unwrap();
-      const { presignedUrl, publicUrl } = presignRes?.data || presignRes;
+      };
+      let presignRes;
+      try {
+        presignRes = await getBroadcastImagePresignedUrl(requestPayload).unwrap();
+      } catch (err) {
+        if (err?.status === 404) {
+          presignRes = await getBannerPresignedUrl(requestPayload).unwrap();
+        } else {
+          throw err;
+        }
+      }
+      const { presignedUrl, publicUrl, contentType } = presignRes?.data || presignRes;
       const uploadRes = await fetch(presignedUrl, {
         method: 'PUT',
-        headers: { 'Content-Type': file.type || 'image/jpeg' },
+        headers: { 'Content-Type': contentType || file.type || 'image/jpeg' },
         body: file,
       });
       if (!uploadRes.ok) throw new Error('S3 upload failed');
@@ -770,7 +803,22 @@ const BroadcastNotifications = () => {
                   <ImageIcon className="w-3.5 h-3.5 text-[#FF725E]" />
                   <span>Rich Notification Artwork URL (Shows on Lockscreen & Inbox)</span>
                 </label>
-                <div className="flex gap-2">
+                <div className="flex gap-2 items-center">
+                  {formData.imageUrl.trim() && (
+                    <BroadcastArtwork
+                      src={formData.imageUrl.trim()}
+                      alt="Uploaded artwork preview"
+                      className="w-10 h-10 rounded-lg object-cover border border-gray-700 flex-shrink-0"
+                      fallback={
+                        <div
+                          className="w-10 h-10 rounded-lg bg-gray-800 border border-amber-700/60 flex items-center justify-center flex-shrink-0"
+                          title="Artwork URL could not be loaded"
+                        >
+                          <ImageIcon className="w-4 h-4 text-amber-400" />
+                        </div>
+                      }
+                    />
+                  )}
                   <input
                     type="url"
                     placeholder="https://... (auto-filled when selecting a release or upload)"
@@ -1070,8 +1118,8 @@ const BroadcastNotifications = () => {
                   </div>
 
                   {formData.imageUrl.trim() && !previewExpanded && (
-                    <img
-                      src={formData.imageUrl}
+                    <BroadcastArtwork
+                      src={formData.imageUrl.trim()}
                       alt="Cover"
                       className="w-11 h-11 rounded-lg object-cover border border-white/10 flex-shrink-0"
                     />
@@ -1079,13 +1127,11 @@ const BroadcastNotifications = () => {
                 </div>
 
                 {formData.imageUrl.trim() && previewExpanded && (
-                  <div className="mt-2.5 rounded-xl overflow-hidden border border-white/10 bg-black/40">
-                    <img
-                      src={formData.imageUrl}
-                      alt="Broadcast artwork"
-                      className="w-full h-32 object-cover"
-                    />
-                  </div>
+                  <BroadcastArtwork
+                    src={formData.imageUrl.trim()}
+                    alt="Broadcast artwork"
+                    className="mt-2.5 w-full h-32 rounded-xl object-cover border border-white/10 bg-black/40"
+                  />
                 )}
 
                 {previewExpanded && (
@@ -1194,17 +1240,16 @@ const BroadcastNotifications = () => {
                       className="grid grid-cols-12 gap-3 px-4 py-3.5 hover:bg-gray-800/60 transition-colors items-center cursor-pointer text-left"
                     >
                       <div className="col-span-4 flex items-center gap-3 min-w-0">
-                        {item.imageUrl ? (
-                          <img
-                            src={item.imageUrl}
-                            alt=""
-                            className="w-10 h-10 rounded-lg object-cover border border-gray-700 flex-shrink-0"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded-lg bg-gray-800 border border-gray-700 flex items-center justify-center flex-shrink-0">
-                            <Bell className="w-4 h-4 text-[#FF725E]" />
-                          </div>
-                        )}
+                        <BroadcastArtwork
+                          src={item.imageUrl}
+                          alt=""
+                          className="w-10 h-10 rounded-lg object-cover border border-gray-700 flex-shrink-0"
+                          fallback={
+                            <div className="w-10 h-10 rounded-lg bg-gray-800 border border-gray-700 flex items-center justify-center flex-shrink-0">
+                              <Bell className="w-4 h-4 text-[#FF725E]" />
+                            </div>
+                          }
+                        />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <p className="font-semibold text-white truncate">{item.title}</p>
@@ -1401,17 +1446,16 @@ const BroadcastNotifications = () => {
                 <>
                   {/* Campaign Summary Banner */}
                   <div className="bg-gray-950/70 border border-gray-800 rounded-xl p-4 flex flex-col sm:flex-row gap-4 items-start">
-                    {campaignDetails.campaign?.imageUrl ? (
-                      <img
-                        src={campaignDetails.campaign.imageUrl}
-                        alt=""
-                        className="w-16 h-16 rounded-xl object-cover border border-gray-700 flex-shrink-0"
-                      />
-                    ) : (
-                      <div className="w-16 h-16 rounded-xl bg-gray-800 border border-gray-700 flex items-center justify-center flex-shrink-0">
-                        <Bell className="w-6 h-6 text-[#FF725E]" />
-                      </div>
-                    )}
+                    <BroadcastArtwork
+                      src={campaignDetails.campaign?.imageUrl}
+                      alt=""
+                      className="w-16 h-16 rounded-xl object-cover border border-gray-700 flex-shrink-0"
+                      fallback={
+                        <div className="w-16 h-16 rounded-xl bg-gray-800 border border-gray-700 flex items-center justify-center flex-shrink-0">
+                          <Bell className="w-6 h-6 text-[#FF725E]" />
+                        </div>
+                      }
+                    />
                     <div className="flex-1 min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
