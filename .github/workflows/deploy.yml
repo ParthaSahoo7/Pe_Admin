@@ -1,8 +1,6 @@
 name: Build & Deploy Admin Frontend
 
-# Builds the Docker image, pushes to ECR, and deploys to the ECS service.
-# Mirrors the reference pe_admin_frontend GitLab pipeline using build-push.sh + deploy-ecs.sh.
-
+# Builds the Docker image, pushes to ECR, and rolls the ECS service.
 on:
   push:
     branches: [main]
@@ -19,7 +17,6 @@ env:
   ECS_SERVICE: pe-shared-music-admin-frontend-service
   TASK_DEF: pe-shared-music-admin-frontend
   CONTAINER_NAME: music-admin-frontend
-  DOCKER_PLATFORM: linux/amd64
   # Vite API base URL baked into the build (prod)
   VITE_BASE_URL: https://admin.peentertainment.com/api/v1
 
@@ -34,7 +31,6 @@ jobs:
         run: |
           if [ -z "${{ secrets.AWS_ACCESS_KEY_ID }}" ] || [ -z "${{ secrets.AWS_SECRET_ACCESS_KEY }}" ]; then
             echo "::error::GitHub secrets AWS_ACCESS_KEY_ID and/or AWS_SECRET_ACCESS_KEY are not set."
-            echo "Add them under Settings -> Secrets and variables -> Actions."
             exit 1
           fi
 
@@ -48,16 +44,25 @@ jobs:
       - name: Verify AWS authentication
         run: aws sts get-caller-identity
 
-      - name: Build & push image to ECR
+      - name: Log in to Amazon ECR
+        id: ecr-login
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        env:
+          IMAGE_TAG: ${{ github.sha }}
         run: |
-          chmod +x build-push.sh
-          ./build-push.sh build-push "${CONTAINER_NAME}" \
-            --repository-url="${ECR_REPOSITORY_URL}" \
-            --platform="${DOCKER_PLATFORM}" \
-            --tag="${GITHUB_SHA::7}" \
-            --dockerfile="${GITHUB_WORKSPACE}/Dockerfile" \
-            --context="${GITHUB_WORKSPACE}" \
-            --build-arg=VITE_BASE_URL="${VITE_BASE_URL}"
+          set -euo pipefail
+          SHORT_SHA="${IMAGE_TAG:0:7}"
+          docker build \
+            --platform linux/amd64 \
+            --build-arg VITE_BASE_URL="${VITE_BASE_URL}" \
+            -t "${ECR_REPOSITORY_URL}:${SHORT_SHA}" \
+            -t "${ECR_REPOSITORY_URL}:latest" \
+            .
+          docker push "${ECR_REPOSITORY_URL}:${SHORT_SHA}"
+          docker push "${ECR_REPOSITORY_URL}:latest"
+          echo "SHORT_SHA=${SHORT_SHA}" >> "$GITHUB_ENV"
 
       - name: Deploy to ECS
         run: |
@@ -68,6 +73,6 @@ jobs:
             --task-definition="${TASK_DEF}" \
             --container="${CONTAINER_NAME}" \
             --image-url="${ECR_REPOSITORY_URL}" \
-            --image-tag="${GITHUB_SHA::7}" \
+            --image-tag="${SHORT_SHA}" \
             --rollback-on-failure \
             --enable-circuit-breaker
