@@ -1,0 +1,62 @@
+name: Build & Deploy Admin Frontend
+
+# Builds the Docker image, pushes to ECR, and deploys to the ECS service.
+# Mirrors the reference pe_admin_frontend GitLab pipeline using build-push.sh + deploy-ecs.sh.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-admin-frontend-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-2
+  ECR_REPOSITORY_URL: 828573071171.dkr.ecr.us-east-2.amazonaws.com/pe-music-admin-frontend
+  ECS_CLUSTER: pe-shared
+  ECS_SERVICE: pe-shared-music-admin-frontend-service
+  TASK_DEF: pe-shared-music-admin-frontend
+  CONTAINER_NAME: music-admin-frontend
+  DOCKER_PLATFORM: linux/amd64
+  # Vite API base URL baked into the build (prod)
+  VITE_BASE_URL: https://admin.peentertainment.com/api/v1
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Build & push image to ECR
+        run: |
+          chmod +x build-push.sh
+          ./build-push.sh build-push "${CONTAINER_NAME}" \
+            --repository-url="${ECR_REPOSITORY_URL}" \
+            --platform="${DOCKER_PLATFORM}" \
+            --tag="${GITHUB_SHA::7}" \
+            --dockerfile="${GITHUB_WORKSPACE}/Dockerfile" \
+            --context="${GITHUB_WORKSPACE}" \
+            --build-arg=VITE_BASE_URL="${VITE_BASE_URL}"
+
+      - name: Deploy to ECS
+        run: |
+          chmod +x deploy-ecs.sh
+          ./deploy-ecs.sh \
+            --cluster="${ECS_CLUSTER}" \
+            --service="${ECS_SERVICE}" \
+            --task-definition="${TASK_DEF}" \
+            --container="${CONTAINER_NAME}" \
+            --image-url="${ECR_REPOSITORY_URL}" \
+            --image-tag="${GITHUB_SHA::7}" \
+            --rollback-on-failure \
+            --enable-circuit-breaker

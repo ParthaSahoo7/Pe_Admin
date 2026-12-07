@@ -1,0 +1,12 @@
+node_modules
+dist
+.git
+.github
+.gitignore
+*.md
+.env
+.env.*
+npm-debug.log*
+.DS_Store
+build-push.sh
+deploy-ecs.sh
