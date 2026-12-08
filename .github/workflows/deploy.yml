@@ -18,7 +18,7 @@ env:
   TASK_DEF: pe-shared-music-admin-frontend
   CONTAINER_NAME: music-admin-frontend
   # Vite API base URL baked into the build (prod)
-  VITE_BASE_URL: https://admin.peentertainment.com/api/v1
+  VITE_BASE_URL: https://admin.musiccollisionradio.com/api/v1
 
 jobs:
   build-and-deploy:
