@@ -25,6 +25,8 @@ export const adminApi = createApi({
     'Orders',
     'Users',
     'Playlists',
+    'Albums',
+    'AdminAlbums',
     'PushStats',
     'Broadcasts',
     'HeroBanners',
@@ -34,6 +36,7 @@ export const adminApi = createApi({
     'StoreSettings',
     'PlatformSettings',
     'Diagnostics',
+    'BackendLogs',
     'Reviews',
     'Sessions',
   ],
@@ -117,6 +120,31 @@ export const adminApi = createApi({
     getAnalyticsMediaDetail: builder.query({
       query: (id) => `/admin/analytics/media/${id}`,
       providesTags: ['AdminMedia'],
+      transformResponse: (res) => res.data,
+    }),
+    getAnalyticsAlbums: builder.query({
+      query: (params = {}) => {
+        const sp = new URLSearchParams();
+        if (params.window) sp.append('window', params.window);
+        if (params.search) sp.append('search', params.search);
+        if (params.albumType && params.albumType !== 'all') sp.append('albumType', params.albumType);
+        if (params.sortBy) sp.append('sortBy', params.sortBy);
+        if (params.sortOrder) sp.append('sortOrder', params.sortOrder);
+        if (params.page) sp.append('page', params.page);
+        if (params.limit) sp.append('limit', params.limit);
+        const qs = sp.toString();
+        return `/admin/analytics/albums${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['AdminAlbums', 'Albums', 'AdminMedia'],
+      transformResponse: (res) => res.data,
+    }),
+    getAnalyticsAlbumDetail: builder.query({
+      query: (arg) => {
+        const albumId = typeof arg === 'object' ? arg?.id : arg;
+        const win = typeof arg === 'object' ? arg?.window : undefined;
+        return `/admin/analytics/albums/${albumId}${win ? `?window=${win}` : ''}`;
+      },
+      providesTags: ['AdminAlbums', 'Albums', 'AdminMedia'],
       transformResponse: (res) => res.data,
     }),
     getAnalyticsAudience: builder.query({
@@ -564,13 +592,51 @@ export const adminApi = createApi({
       providesTags: ['Users'],
       transformResponse: (res) => res.data,
     }),
+    getUsersDirectory: builder.query({
+      query: (params = {}) => {
+        const sp = new URLSearchParams();
+        if (params.search && params.search.trim()) sp.set('search', params.search.trim());
+        if (params.role && params.role !== 'all') sp.set('role', params.role);
+        if (params.status && params.status !== 'all') sp.set('status', params.status);
+        if (params.verified && params.verified !== 'all') sp.set('verified', params.verified);
+        if (params.sort) sp.set('sort', params.sort);
+        if (params.page) sp.set('page', String(params.page));
+        if (params.limit) sp.set('limit', String(params.limit));
+        const qs = sp.toString();
+        return `/admin/users/directory${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['Users'],
+      transformResponse: (res) => res.data,
+    }),
+    getUserDetail: builder.query({
+      query: (id) => `/admin/users/${id}`,
+      providesTags: ['Users'],
+      transformResponse: (res) => res.data,
+    }),
     updateUser: builder.mutation({
       query: ({ id, ...patch }) => ({
         url: `/admin/users/${id}`,
         method: 'PATCH',
         body: patch,
       }),
-      invalidatesTags: ['Users'],
+      invalidatesTags: ['Users', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    revokeUserSessions: builder.mutation({
+      query: (id) => ({
+        url: `/admin/users/${id}/revoke-sessions`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Users', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    deleteAdminUser: builder.mutation({
+      query: (id) => ({
+        url: `/admin/users/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Users', 'Audit'],
+      transformResponse: (res) => res.data,
     }),
 
     // Playlists (Media Library)
@@ -578,6 +644,7 @@ export const adminApi = createApi({
       query: (params = {}) => {
         const queryParams = new URLSearchParams();
         if (params.visibility) queryParams.set('visibility', params.visibility);
+        if (params.creatorType) queryParams.set('creatorType', params.creatorType);
         const qs = queryParams.toString();
         return `/media-library/playlists${qs ? `?${qs}` : ''}`;
       },
@@ -627,6 +694,156 @@ export const adminApi = createApi({
         method: 'DELETE',
       }),
       invalidatesTags: ['Playlists'],
+    }),
+    getPlaylistCoverPresignedUrl: builder.mutation({
+      query: ({ filename, contentType }) => ({
+        url: '/media-library/playlists/cover-upload',
+        method: 'POST',
+        body: { filename, contentType },
+      }),
+      transformResponse: (res) => res.data || res,
+    }),
+
+    // Albums, EPs, Singles & Compilations (Studio Builder + Admin Review Queue)
+    getStudioAlbums: builder.query({
+      query: () => '/studio/albums',
+      providesTags: ['Albums'],
+      transformResponse: (res) => res.data,
+    }),
+    getStudioAlbumById: builder.query({
+      query: (id) => `/studio/albums/${id}`,
+      providesTags: (_res, _err, id) => ['Albums', { type: 'Albums', id }],
+      transformResponse: (res) => res.data,
+    }),
+    getAlbumCoverPresignedUrl: builder.mutation({
+      query: ({ filename, contentType }) => ({
+        url: '/studio/albums/cover-upload',
+        method: 'POST',
+        body: { filename, contentType },
+      }),
+      transformResponse: (res) => res.data || res,
+    }),
+    createStudioAlbum: builder.mutation({
+      query: (data) => ({
+        url: '/studio/albums',
+        method: 'POST',
+        body: data,
+      }),
+      invalidatesTags: ['Albums', 'AdminAlbums', 'Overview'],
+      transformResponse: (res) => res.data,
+    }),
+    updateStudioAlbum: builder.mutation({
+      query: ({ id, ...patch }) => ({
+        url: `/studio/albums/${id}`,
+        method: 'PATCH',
+        body: patch,
+      }),
+      invalidatesTags: (_res, _err, { id }) => ['Albums', 'AdminAlbums', { type: 'Albums', id }],
+      transformResponse: (res) => res.data,
+    }),
+    addTracksToAlbum: builder.mutation({
+      query: ({ id, mediaIds, discNumber = 1 }) => ({
+        url: `/studio/albums/${id}/tracks`,
+        method: 'POST',
+        body: { mediaIds, discNumber },
+      }),
+      invalidatesTags: (_res, _err, { id }) => [
+        'Albums',
+        'AdminAlbums',
+        'AdminMedia',
+        { type: 'Albums', id },
+      ],
+      transformResponse: (res) => res.data,
+    }),
+    reorderAlbumTracks: builder.mutation({
+      query: ({ id, tracks }) => ({
+        url: `/studio/albums/${id}/tracks/reorder`,
+        method: 'PATCH',
+        body: { tracks },
+      }),
+      invalidatesTags: (_res, _err, { id }) => ['Albums', 'AdminAlbums', { type: 'Albums', id }],
+      transformResponse: (res) => res.data,
+    }),
+    removeTrackFromAlbum: builder.mutation({
+      query: ({ id, mediaId }) => ({
+        url: `/studio/albums/${id}/tracks/${mediaId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (_res, _err, { id }) => [
+        'Albums',
+        'AdminAlbums',
+        'AdminMedia',
+        { type: 'Albums', id },
+      ],
+      transformResponse: (res) => res.data,
+    }),
+    submitStudioAlbum: builder.mutation({
+      query: ({ id, publishNow = true }) => ({
+        url: `/studio/albums/${id}/submit`,
+        method: 'POST',
+        body: { publishNow },
+      }),
+      invalidatesTags: (_res, _err, { id }) => [
+        'Albums',
+        'AdminAlbums',
+        'AdminMedia',
+        'Overview',
+        { type: 'Albums', id },
+      ],
+      transformResponse: (res) => res.data,
+    }),
+    withdrawStudioAlbum: builder.mutation({
+      query: (id) => ({
+        url: `/studio/albums/${id}/withdraw`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Albums', 'AdminAlbums', 'Overview'],
+    }),
+    deleteStudioAlbum: builder.mutation({
+      query: (id) => ({
+        url: `/studio/albums/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Albums', 'AdminAlbums', 'AdminMedia', 'Overview'],
+    }),
+    getAdminAlbums: builder.query({
+      query: (params = {}) => {
+        const sp = new URLSearchParams();
+        if (params.status && params.status !== 'all') sp.set('status', params.status);
+        if (params.page) sp.set('page', params.page);
+        const qs = sp.toString();
+        return `/admin/albums${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['AdminAlbums'],
+      transformResponse: (res) => res.data,
+    }),
+    getAdminAlbumById: builder.query({
+      query: (id) => `/admin/albums/${id}`,
+      providesTags: (_res, _err, id) => ['AdminAlbums', { type: 'AdminAlbums', id }],
+      transformResponse: (res) => res.data,
+    }),
+    reviewAdminAlbum: builder.mutation({
+      query: ({
+        id,
+        decision,
+        revision = 0,
+        note = '',
+        isPremium,
+        downloadEnabled,
+        trackSettings,
+      }) => ({
+        url: `/admin/albums/${id}/review`,
+        method: 'POST',
+        body: {
+          decision,
+          revision: Number.isInteger(Number(revision)) ? Number(revision) : 0,
+          note: note || (decision === 'approved' ? 'Approved by administrator' : 'Requires revision'),
+          ...(isPremium !== undefined ? { isPremium } : {}),
+          ...(downloadEnabled !== undefined ? { downloadEnabled } : {}),
+          ...(Array.isArray(trackSettings) ? { trackSettings } : {}),
+        },
+      }),
+      invalidatesTags: ['AdminAlbums', 'Albums', 'AdminMedia', 'Overview', 'Audit'],
     }),
 
     // Push Broadcasts & Device Stats
@@ -829,6 +1046,43 @@ export const adminApi = createApi({
       }),
       transformResponse: (res) => res.data,
     }),
+    getEmailRegistry: builder.query({
+      query: () => '/admin/emails/registry',
+      providesTags: ['PlatformSettings', 'Diagnostics'],
+      transformResponse: (res) => res.data,
+    }),
+    sendEmailTemplateTest: builder.mutation({
+      query: (body) => ({
+        url: '/admin/emails/preview-test',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (res) => res.data,
+    }),
+    getBackendLogs: builder.query({
+      query: (params = {}) => {
+        const sp = new URLSearchParams();
+        if (params.level && params.level !== 'all') sp.set('level', params.level);
+        if (params.statusGroup && params.statusGroup !== 'all') sp.set('statusGroup', params.statusGroup);
+        if (params.instanceId && params.instanceId !== 'all') sp.set('instanceId', params.instanceId);
+        if (params.hours) sp.set('hours', String(params.hours));
+        if (params.search) sp.set('search', params.search);
+        if (params.page) sp.set('page', String(params.page));
+        if (params.limit) sp.set('limit', String(params.limit));
+        const qs = sp.toString();
+        return `/admin/logs/backend${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['BackendLogs'],
+      transformResponse: (res) => res.data,
+    }),
+    clearBackendLogs: builder.mutation({
+      query: (olderThanDays = 7) => ({
+        url: `/admin/logs/backend?olderThanDays=${encodeURIComponent(olderThanDays)}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['BackendLogs', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
     sendTestPush: builder.mutation({
       query: (body = {}) => ({
         url: '/admin/diagnostics/test-push',
@@ -952,7 +1206,11 @@ export const {
   useGetStoreSettingsQuery,
   useUpdateStoreSettingsMutation,
   useGetUsersQuery,
+  useGetUsersDirectoryQuery,
+  useGetUserDetailQuery,
   useUpdateUserMutation,
+  useRevokeUserSessionsMutation,
+  useDeleteAdminUserMutation,
   useGetUserPlaylistsQuery,
   useGetPlaylistByIdQuery,
   useCreatePlaylistMutation,
@@ -960,6 +1218,21 @@ export const {
   useAddMediaToPlaylistMutation,
   useRemoveMediaFromPlaylistMutation,
   useDeletePlaylistMutation,
+  useGetPlaylistCoverPresignedUrlMutation,
+  useGetStudioAlbumsQuery,
+  useGetStudioAlbumByIdQuery,
+  useGetAlbumCoverPresignedUrlMutation,
+  useCreateStudioAlbumMutation,
+  useUpdateStudioAlbumMutation,
+  useAddTracksToAlbumMutation,
+  useReorderAlbumTracksMutation,
+  useRemoveTrackFromAlbumMutation,
+  useSubmitStudioAlbumMutation,
+  useWithdrawStudioAlbumMutation,
+  useDeleteStudioAlbumMutation,
+  useGetAdminAlbumsQuery,
+  useGetAdminAlbumByIdQuery,
+  useReviewAdminAlbumMutation,
   useGetPushStatsQuery,
   useEstimatePushReachMutation,
   useGetBroadcastsQuery,
@@ -969,6 +1242,8 @@ export const {
   useGetBroadcastImagePresignedUrlMutation,
   useGetAnalyticsOverviewQuery,
   useGetAnalyticsMediaQuery,
+  useGetAnalyticsAlbumsQuery,
+  useGetAnalyticsAlbumDetailQuery,
   useGetAnalyticsArtistsQuery,
   useGetAnalyticsArtistDetailQuery,
   useGetAnalyticsRadioQuery,
@@ -994,6 +1269,10 @@ export const {
   useUpdatePlatformSettingsMutation,
   useGetSystemDiagnosticsQuery,
   useSendTestEmailMutation,
+  useGetEmailRegistryQuery,
+  useSendEmailTemplateTestMutation,
+  useGetBackendLogsQuery,
+  useClearBackendLogsMutation,
   useSendTestPushMutation,
   useGetAdminReviewsQuery,
   useModerateAdminReviewMutation,

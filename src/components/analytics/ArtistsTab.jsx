@@ -114,8 +114,11 @@ export default function ArtistsTab({
             </span>
           </div>
           <div className="p-3 bg-gray-900 border border-gray-800 rounded-xl">
-            <span className="text-gray-400 block">Attributed Releases</span>
-            <span className="text-base font-bold font-mono text-purple-400">{formatNumber(summary.totalCatalogItems)}</span>
+            <span className="text-gray-400 block">Catalog &amp; Albums</span>
+            <span className="text-base font-bold font-mono text-purple-400">
+              {formatNumber(summary.totalCatalogItems)}{' '}
+              <span className="text-[11px] text-amber-300">· {formatNumber(summary.totalAlbums)} alb</span>
+            </span>
           </div>
           <div className="p-3 bg-gray-900 border border-gray-800 rounded-xl">
             <span className="text-gray-400 block">Views / Streams</span>
@@ -214,7 +217,8 @@ export default function ArtistsTab({
                           )}
                         </td>
                         <td className="px-3 py-3 font-mono text-gray-300">
-                          {artist.catalogCount}
+                          {artist.catalogCount}{' '}
+                          <span className="text-amber-300 text-[11px]">({artist.albumsCount || 0} alb)</span>
                           <span className="text-[10px] text-gray-500 block">
                             {artist.breakdownByType?.music?.count || 0}M · {artist.breakdownByType?.movie?.count || 0}V · {artist.breakdownByType?.podcast?.count || 0}P
                           </span>
@@ -319,7 +323,7 @@ export default function ArtistsTab({
                       <div>
                         <span className="text-[10px] text-gray-500 block">Catalog</span>
                         <span className="text-xs font-bold font-mono text-[#FF725E]">
-                          {artist.catalogCount || 0} items
+                          {artist.catalogCount || 0} · {artist.albumsCount || 0} alb
                         </span>
                       </div>
                       <div>

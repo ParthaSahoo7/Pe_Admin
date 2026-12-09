@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
+import axios from "axios";
 import {
   ChevronLeft,
   Plus,
@@ -16,12 +17,19 @@ import {
   X,
   Clock,
   Sparkles,
+  Users,
+  Shield,
+  UploadCloud,
+  Image as ImageIcon,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import Loader from "./Loader";
 import ConfirmationModal from "./ConfirmationModal";
 import MediaPreviewModal from "./MediaPreviewModal";
+import PlaylistCoverMosaic from "./PlaylistCoverMosaic";
+import { extractPlaylistCoverImages } from "../utils/playlistCover";
 import { formatClockDuration, formatWatchDuration } from "../utils/formatDuration";
+import { validateImageFile } from "./albums/albumConstants";
 import {
   useGetUserPlaylistsQuery,
   useGetPlaylistByIdQuery,
@@ -30,24 +38,39 @@ import {
   useAddMediaToPlaylistMutation,
   useRemoveMediaFromPlaylistMutation,
   useDeletePlaylistMutation,
+  useGetPlaylistCoverPresignedUrlMutation,
   useGetAdminMediaQuery,
 } from "../store/features/adminApi";
 
 export default function Playlist({ onTabChange }) {
   const [selectedPlaylistId, setSelectedPlaylistId] = useState(null);
+  const [playlistScope, setPlaylistScope] = useState("editorial"); // 'editorial' (admin/artist) | 'personal' (user)
+  const [creatorFilter, setCreatorFilter] = useState("all"); // 'all' | 'admin' | 'artist'
   const [searchQuery, setSearchQuery] = useState("");
   const [visibilityFilter, setVisibilityFilter] = useState("all");
 
+  const resolvedCreatorTypeParam =
+    playlistScope === "personal"
+      ? "user"
+      : creatorFilter === "all"
+      ? "admin,artist"
+      : creatorFilter;
+
   // Playlists API
-  const { data: playlistsData, isLoading, error, refetch } = useGetUserPlaylistsQuery(
-    visibilityFilter === "all" ? {} : { visibility: visibilityFilter }
-  );
+  const { data: playlistsData, isLoading, error, refetch } = useGetUserPlaylistsQuery({
+    ...(visibilityFilter !== "all" ? { visibility: visibilityFilter } : {}),
+    creatorType: resolvedCreatorTypeParam,
+  });
 
   const [createPlaylist, { isLoading: isCreating }] = useCreatePlaylistMutation();
   const [updatePlaylist, { isLoading: isUpdating }] = useUpdatePlaylistMutation();
   const [addMediaToPlaylist, { isLoading: isAddingMedia }] = useAddMediaToPlaylistMutation();
   const [removeMediaFromPlaylist, { isLoading: isRemovingMedia }] = useRemoveMediaFromPlaylistMutation();
   const [deletePlaylist, { isLoading: isDeleting }] = useDeletePlaylistMutation();
+  const [getPlaylistCoverPresignedUrl] = useGetPlaylistCoverPresignedUrlMutation();
+
+  const coverInputRef = useRef(null);
+  const [coverUploading, setCoverUploading] = useState(false);
 
   // Detail playlist query
   const { data: activePlaylist, isLoading: isActiveLoading, refetch: refetchActive } = useGetPlaylistByIdQuery(
@@ -82,19 +105,31 @@ export default function Playlist({ onTabChange }) {
     { skip: !isAddMediaModalOpen }
   );
 
-  const playlists = Array.isArray(playlistsData) ? playlistsData : [];
+  const playlists = useMemo(
+    () => (Array.isArray(playlistsData) ? playlistsData : []),
+    [playlistsData]
+  );
 
   const filteredPlaylists = useMemo(() => {
     return playlists.filter((p) => {
+      const q = searchQuery.trim().toLowerCase();
       const matchSearch =
-        !searchQuery.trim() ||
-        p.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.description?.toLowerCase().includes(searchQuery.toLowerCase());
+        !q ||
+        p.name?.toLowerCase().includes(q) ||
+        p.description?.toLowerCase().includes(q) ||
+        p.createdBy?.username?.toLowerCase().includes(q) ||
+        p.createdBy?.email?.toLowerCase().includes(q);
       const matchVis =
         visibilityFilter === "all" || p.visibility === visibilityFilter;
-      return matchSearch && matchVis;
+      const matchScope =
+        playlistScope === "personal"
+          ? p.creatorType === "user"
+          : (creatorFilter === "all"
+              ? ["admin", "artist"].includes(p.creatorType)
+              : p.creatorType === creatorFilter);
+      return matchSearch && matchVis && matchScope;
     });
-  }, [playlists, searchQuery, visibilityFilter]);
+  }, [playlists, searchQuery, visibilityFilter, playlistScope, creatorFilter]);
 
   const openCreateModal = () => {
     setPlaylistForm({
@@ -122,6 +157,10 @@ export default function Playlist({ onTabChange }) {
     e.preventDefault();
     if (!playlistForm.name.trim()) {
       toast.error("Playlist name is required.");
+      return;
+    }
+    if (playlistForm.thumbnailUrl.trim() && !/^https?:\/\//i.test(playlistForm.thumbnailUrl.trim())) {
+      toast.error("Please upload an image or enter a valid http(s) cover URL.");
       return;
     }
 
@@ -254,21 +293,12 @@ export default function Playlist({ onTabChange }) {
             {/* Playlist Hero Banner */}
             <div className="bg-gradient-to-r from-gray-900 via-gray-900/90 to-black border border-gray-800 rounded-2xl p-5 sm:p-7 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-xl">
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-                {activePlaylist.thumbnailUrl ? (
-                  <img
-                    src={activePlaylist.thumbnailUrl}
-                    alt={activePlaylist.name}
-                    className="w-24 h-24 sm:w-32 sm:h-32 object-cover rounded-xl border border-gray-700 shadow-md flex-shrink-0"
-                    onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 24 24' fill='%23FF725E'><path d='M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z'/></svg>";
-                    }}
-                  />
-                ) : (
-                  <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-xl bg-gradient-to-br from-gray-800 to-gray-950 border border-gray-700 flex items-center justify-center flex-shrink-0">
-                    <ListMusic className="w-12 h-12 text-[#FF725E]" />
-                  </div>
-                )}
+                <PlaylistCoverMosaic
+                  playlist={activePlaylist}
+                  alt={activePlaylist.name}
+                  className="w-24 h-24 sm:w-32 sm:h-32 rounded-xl border border-gray-700 shadow-md flex-shrink-0"
+                  iconClassName="w-12 h-12 text-[#FF725E]"
+                />
                 <div>
                   <div className="flex items-center gap-2 flex-wrap mb-1">
                     <span
@@ -286,8 +316,16 @@ export default function Playlist({ onTabChange }) {
                         ? "🔗 Unlisted"
                         : "🔒 Private"}
                     </span>
+                    <span className="text-xs px-2.5 py-0.5 rounded-full border border-gray-700 bg-gray-800 text-gray-200 font-medium capitalize">
+                      {activePlaylist.creatorType === "user"
+                        ? "Personal User"
+                        : activePlaylist.creatorType === "artist"
+                        ? "Artist"
+                        : "Admin"}
+                    </span>
                     <span className="text-xs text-gray-400">
-                      Curated by {activePlaylist.createdBy?.username || "Admin"}
+                      {activePlaylist.creatorType === "user" ? "Owned by" : "Curated by"}{" "}
+                      {activePlaylist.createdBy?.username || activePlaylist.createdBy?.email || "Admin"}
                     </span>
                   </div>
                   <h2 className="text-2xl sm:text-3xl font-bold font-lexend text-white">{activePlaylist.name}</h2>
@@ -434,19 +472,67 @@ export default function Playlist({ onTabChange }) {
         /* VIEW 2: PLAYLISTS GRID OVERVIEW                                */
         /* =============================================================== */
         <div>
+          {/* Workspace Tabs: Admin & Artist Editorial vs User Personal Playlists */}
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div className="inline-flex p-1 rounded-xl bg-gray-900 border border-gray-800">
+              <button
+                type="button"
+                onClick={() => setPlaylistScope("editorial")}
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                  playlistScope === "editorial"
+                    ? "bg-[#FF725E] text-white"
+                    : "text-gray-400 hover:text-white"
+                }`}
+              >
+                <Shield className="w-3.5 h-3.5" />
+                <span>Admin &amp; Artist Playlists</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlaylistScope("personal")}
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                  playlistScope === "personal"
+                    ? "bg-[#FF725E] text-white"
+                    : "text-gray-400 hover:text-white"
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>User Personal Playlists</span>
+              </button>
+            </div>
+
+            {playlistScope === "personal" && (
+              <span className="text-xs text-gray-400">
+                Viewing private/personal playlists created by listeners for moderation &amp; support
+              </span>
+            )}
+          </div>
+
           {/* Filter Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 bg-gray-900/70 p-3.5 rounded-xl border border-gray-800">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="relative flex-1 sm:w-64">
                 <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Search playlists..."
+                  placeholder="Search playlists or creator..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="bg-gray-800 border border-gray-700 text-white pl-9 pr-3 py-1.5 rounded-lg text-xs w-full focus:outline-none focus:border-[#FF725E]"
                 />
               </div>
+
+              {playlistScope === "editorial" && (
+                <select
+                  value={creatorFilter}
+                  onChange={(e) => setCreatorFilter(e.target.value)}
+                  className="bg-gray-800 border border-gray-700 text-white text-xs px-3 py-1.5 rounded-lg focus:outline-none focus:border-[#FF725E]"
+                >
+                  <option value="all">Creator: Admin &amp; Artist</option>
+                  <option value="admin">Admin Only</option>
+                  <option value="artist">Artist Only</option>
+                </select>
+              )}
 
               <select
                 value={visibilityFilter}
@@ -461,7 +547,8 @@ export default function Playlist({ onTabChange }) {
             </div>
 
             <p className="text-xs text-gray-400">
-              Showing <span className="text-white font-medium">{filteredPlaylists.length}</span> curated collection(s)
+              Showing <span className="text-white font-medium">{filteredPlaylists.length}</span>{" "}
+              {playlistScope === "personal" ? "personal user playlist(s)" : "curated collection(s)"}
             </p>
           </div>
 
@@ -475,17 +562,25 @@ export default function Playlist({ onTabChange }) {
           ) : filteredPlaylists.length === 0 ? (
             <div className="py-20 text-center bg-gray-900/40 rounded-2xl border border-gray-800">
               <ListMusic className="w-12 h-12 text-gray-600 mx-auto mb-3" />
-              <h3 className="text-base font-medium text-white font-lexend">No editorial playlists found</h3>
+              <h3 className="text-base font-medium text-white font-lexend">
+                {playlistScope === "personal"
+                  ? "No personal user playlists found"
+                  : "No editorial playlists found"}
+              </h3>
               <p className="text-xs text-gray-400 mt-1 max-w-sm mx-auto">
-                Create your first curated playlist or collection to highlight releases on mobile apps.
+                {playlistScope === "personal"
+                  ? "Listener-created personal playlists will appear here when users save playlists in the app."
+                  : "Create your first curated playlist or collection to highlight releases on mobile apps."}
               </p>
-              <button
-                onClick={openCreateModal}
-                className="mt-4 bg-[#FF725E] hover:bg-[#ff5d46] text-white px-4 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Create Playlist</span>
-              </button>
+              {playlistScope === "editorial" && (
+                <button
+                  onClick={openCreateModal}
+                  className="mt-4 bg-[#FF725E] hover:bg-[#ff5d46] text-white px-4 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Create Playlist</span>
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
@@ -500,28 +595,37 @@ export default function Playlist({ onTabChange }) {
                       onClick={() => setSelectedPlaylistId(playlist._id)}
                       className="relative h-44 bg-gray-800 overflow-hidden cursor-pointer"
                     >
-                      {playlist.thumbnailUrl ? (
-                        <img
-                          src={playlist.thumbnailUrl}
-                          alt={playlist.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          onError={(e) => {
-                            e.currentTarget.onerror = null;
-                            e.currentTarget.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='180' viewBox='0 0 24 24' fill='%231f2937'><rect width='100%' height='100%' fill='%23111827'/><path d='M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z' fill='%23FF725E'/></svg>";
-                          }}
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-gray-800 via-gray-850 to-black flex items-center justify-center">
-                          <ListMusic className="w-14 h-14 text-[#FF725E]" />
-                        </div>
-                      )}
+                      <PlaylistCoverMosaic
+                        playlist={playlist}
+                        alt={playlist.name}
+                        className="w-full h-full"
+                        iconClassName="w-14 h-14 text-[#FF725E]"
+                        hoverZoom
+                      />
                       <div className="absolute inset-0 bg-black/30 group-hover:bg-black/50 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
                         <div className="w-12 h-12 rounded-full bg-[#FF725E] text-white flex items-center justify-center shadow-lg transform group-hover:scale-110 transition-transform">
                           <Play className="w-6 h-6 fill-current ml-0.5" />
                         </div>
                       </div>
 
-                      {/* Visibility Badge */}
+                      {/* Visibility & Creator Role Badges */}
+                      <div className="absolute top-3 left-3">
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full border backdrop-blur-md font-semibold uppercase tracking-wide ${
+                            playlist.creatorType === "user"
+                              ? "bg-slate-900/85 text-slate-200 border-slate-600/70"
+                              : playlist.creatorType === "artist"
+                              ? "bg-sky-950/85 text-sky-300 border-sky-700/60"
+                              : "bg-[#FF725E]/25 text-[#FF9B8A] border-[#FF725E]/50"
+                          }`}
+                        >
+                          {playlist.creatorType === "user"
+                            ? "Personal"
+                            : playlist.creatorType === "artist"
+                            ? "Artist"
+                            : "Admin"}
+                        </span>
+                      </div>
                       <div className="absolute top-3 right-3">
                         <span
                           className={`text-[10px] px-2.5 py-0.5 rounded-full border backdrop-blur-md font-medium shadow-md ${
@@ -554,7 +658,9 @@ export default function Playlist({ onTabChange }) {
                       </p>
                       <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-800/80 text-xs text-gray-500">
                         <span>{playlist.mediaItems?.length || 0} track(s)</span>
-                        <span>{playlist.createdBy?.username || "Admin"}</span>
+                        <span className="truncate max-w-[140px]">
+                          {playlist.createdBy?.username || playlist.createdBy?.email || "Admin"}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -646,14 +752,127 @@ export default function Playlist({ onTabChange }) {
               </div>
 
               <div>
-                <label className="block text-xs text-gray-300 font-medium mb-1">Cover Artwork URL (Optional)</label>
-                <input
-                  type="url"
-                  placeholder="https://... image link for playlist cover"
-                  value={playlistForm.thumbnailUrl}
-                  onChange={(e) => setPlaylistForm({ ...playlistForm, thumbnailUrl: e.target.value })}
-                  className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3.5 py-2 text-white text-xs sm:text-sm focus:outline-none focus:border-[#FF725E]"
-                />
+                <label className="block text-xs text-gray-300 font-medium mb-2">
+                  Cover Artwork (Optional)
+                </label>
+                {(() => {
+                  const previewPlaylist = {
+                    ...(editingPlaylist || {}),
+                    thumbnailUrl: playlistForm.thumbnailUrl.trim(),
+                  };
+                  const autoTrackCount = editingPlaylist
+                    ? extractPlaylistCoverImages({ ...editingPlaylist, thumbnailUrl: "" }).length
+                    : 0;
+                  const autoTrackThumb = autoTrackCount > 0;
+                  return (
+                    <div className="p-3 rounded-xl bg-gray-800/60 border border-gray-700/80 space-y-3">
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-16 h-16 rounded-xl bg-gray-900 border border-gray-700 overflow-hidden flex items-center justify-center shrink-0">
+                          {playlistForm.thumbnailUrl.trim() || autoTrackThumb ? (
+                            <PlaylistCoverMosaic
+                              playlist={previewPlaylist}
+                              alt="Playlist cover preview"
+                              className="w-full h-full"
+                              iconClassName="w-6 h-6 text-gray-500"
+                            />
+                          ) : (
+                            <ImageIcon className="w-6 h-6 text-gray-500" />
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input
+                              ref={coverInputRef}
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                const err = validateImageFile(file);
+                                if (err) {
+                                  toast.error(err);
+                                  if (coverInputRef.current) coverInputRef.current.value = "";
+                                  return;
+                                }
+                                setCoverUploading(true);
+                                try {
+                                  const presigned = await getPlaylistCoverPresignedUrl({
+                                    filename: file.name,
+                                    contentType: file.type || "image/jpeg",
+                                  }).unwrap();
+                                  if (!presigned?.presignedUrl || !presigned?.publicUrl) {
+                                    throw new Error("Missing upload URL for playlist artwork.");
+                                  }
+                                  await axios.put(presigned.presignedUrl, file, {
+                                    headers: { "Content-Type": file.type || "image/jpeg" },
+                                  });
+                                  setPlaylistForm((prev) => ({
+                                    ...prev,
+                                    thumbnailUrl: presigned.publicUrl,
+                                  }));
+                                  toast.success("Playlist cover uploaded.");
+                                } catch (uploadErr) {
+                                  toast.error(
+                                    uploadErr?.data?.message ||
+                                      uploadErr?.message ||
+                                      "Cover upload failed"
+                                  );
+                                } finally {
+                                  setCoverUploading(false);
+                                  if (coverInputRef.current) coverInputRef.current.value = "";
+                                }
+                              }}
+                            />
+                            <button
+                              type="button"
+                              disabled={coverUploading}
+                              onClick={() => coverInputRef.current?.click()}
+                              className="px-3 py-1.5 rounded-lg bg-[#FF725E]/20 hover:bg-[#FF725E]/30 border border-[#FF725E]/40 text-xs font-semibold text-[#FF9B8A] inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                            >
+                              <UploadCloud className="w-3.5 h-3.5" />
+                              <span>
+                                {coverUploading
+                                  ? "Uploading..."
+                                  : playlistForm.thumbnailUrl
+                                  ? "Replace Image"
+                                  : "Upload Image"}
+                              </span>
+                            </button>
+                            {playlistForm.thumbnailUrl && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPlaylistForm((prev) => ({ ...prev, thumbnailUrl: "" }))
+                                }
+                                className="px-2.5 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-700 text-[11px] font-medium text-gray-300 transition-colors"
+                              >
+                                Use Song Art Instead
+                              </button>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-gray-400">
+                            {playlistForm.thumbnailUrl
+                              ? "Using custom cover artwork."
+                              : autoTrackThumb
+                              ? "No custom cover set — automatically using artwork from songs in this playlist."
+                              : "Leave blank to automatically pick cover art from the songs added to this playlist."}
+                          </p>
+                        </div>
+                      </div>
+
+                      <input
+                        type="url"
+                        placeholder="Or paste cover image URL (optional): https://..."
+                        value={playlistForm.thumbnailUrl}
+                        onChange={(e) =>
+                          setPlaylistForm((prev) => ({ ...prev, thumbnailUrl: e.target.value }))
+                        }
+                        className="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-[#FF725E]"
+                      />
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-800">
@@ -666,10 +885,16 @@ export default function Playlist({ onTabChange }) {
                 </button>
                 <button
                   type="submit"
-                  disabled={isCreating || isUpdating}
-                  className="bg-[#FF725E] hover:bg-[#ff5d46] text-white px-5 py-2 rounded-xl text-xs font-medium transition-colors shadow-sm"
+                  disabled={isCreating || isUpdating || coverUploading}
+                  className="bg-[#FF725E] hover:bg-[#ff5d46] text-white px-5 py-2 rounded-xl text-xs font-medium transition-colors shadow-sm disabled:opacity-50"
                 >
-                  {isCreating || isUpdating ? "Saving..." : editingPlaylist ? "Update Playlist" : "Create Playlist"}
+                  {coverUploading
+                    ? "Uploading artwork..."
+                    : isCreating || isUpdating
+                    ? "Saving..."
+                    : editingPlaylist
+                    ? "Update Playlist"
+                    : "Create Playlist"}
                 </button>
               </div>
             </form>

@@ -10,7 +10,9 @@ import {
   AlertTriangle,
   Send,
   Activity,
+  Terminal,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { BASE_URL } from '../../constant';
 import {
@@ -119,15 +121,24 @@ export default function SystemDiagnosticsPanel({ adminEmail = '' }) {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={refetch}
-          disabled={isFetching}
-          className="px-4 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-700 text-xs font-semibold text-white flex items-center gap-2 shrink-0"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
-          <span>Run Health Check</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            to="/logs"
+            className="px-3.5 py-2 rounded-xl bg-[#0B0E14] hover:bg-gray-900 border border-gray-700 text-xs font-semibold text-[#FF8675] flex items-center gap-1.5"
+          >
+            <Terminal className="w-3.5 h-3.5" />
+            <span>Server Logs</span>
+          </Link>
+          <button
+            type="button"
+            onClick={refetch}
+            disabled={isFetching}
+            className="px-4 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-700 text-xs font-semibold text-white flex items-center gap-2 shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+            <span>Run Health Check</span>
+          </button>
+        </div>
       </div>
 
       {/* Cards Grid */}
@@ -248,9 +259,17 @@ export default function SystemDiagnosticsPanel({ adminEmail = '' }) {
         >
           <form onSubmit={handleTestEmail} className="space-y-3 text-xs">
             <div>
-              <label className="block text-gray-300 font-medium mb-1.5">
-                Send a test email to confirm password resets &amp; order receipts work:
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label className="block text-gray-300 font-medium">
+                  Send a test email to confirm SMTP delivery works:
+                </label>
+                <Link
+                  to="/emails"
+                  className="text-[11px] font-semibold text-[#FF8675] hover:text-[#FF725E]"
+                >
+                  View Email Coverage &amp; Previews &rarr;
+                </Link>
+              </div>
               <div className="flex flex-wrap gap-2">
                 <input
                   type="email"

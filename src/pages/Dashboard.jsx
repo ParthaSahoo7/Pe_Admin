@@ -11,6 +11,7 @@ import {
   ArrowUpRight,
   TrendingUp,
   Bell,
+  Disc3,
 } from 'lucide-react';
 import { useGetOverviewQuery, useGetAuditLogsQuery } from '../store/features/adminApi';
 import Loader from '../components/Loader';
@@ -35,6 +36,14 @@ const Dashboard = () => {
       color: 'from-yellow-500/20 to-yellow-600/10 text-yellow-400 border-yellow-500/30',
       link: '/user',
       linkText: 'View Queue',
+    },
+    {
+      title: 'Albums In Review',
+      value: overview?.albums ?? 0,
+      icon: Disc3,
+      color: 'from-orange-500/20 to-orange-600/10 text-orange-400 border-orange-500/30',
+      link: '/albums?tab=review&status=pending',
+      linkText: 'Review Albums',
     },
     {
       title: 'Media Processing',
@@ -131,6 +140,22 @@ const Dashboard = () => {
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6">
           <h2 className="text-lg font-semibold font-lexend text-white mb-4">Quick Management</h2>
           <div className="space-y-3">
+            <Link
+              to="/albums"
+              className="flex items-center justify-between p-3.5 rounded-xl bg-gray-800/70 hover:bg-gray-800 border border-gray-700/60 hover:border-gray-600 transition-all text-sm group"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-orange-500/20 text-orange-400 flex items-center justify-center">
+                  <Disc3 className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="font-medium text-white group-hover:text-orange-400 transition-colors">Albums &amp; Releases</p>
+                  <p className="text-xs text-gray-400">Build Albums, EPs &amp; Singles or approve submissions</p>
+                </div>
+              </div>
+              <ArrowUpRight className="w-4 h-4 text-gray-500 group-hover:text-white transition-colors" />
+            </Link>
+
             <Link
               to="/user"
               className="flex items-center justify-between p-3.5 rounded-xl bg-gray-800/70 hover:bg-gray-800 border border-gray-700/60 hover:border-gray-600 transition-all text-sm group"

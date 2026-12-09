@@ -20,8 +20,11 @@ import Signup from './pages/Signup';
 import ForgotPassword from './pages/ForgotPassword';
 import BroadcastNotifications from './pages/BroadcastNotifications';
 import FeaturedBillboard from './pages/FeaturedBillboard';
+import Albums from './pages/Albums';
 import CreatorApplications from './pages/CreatorApplications';
 import CouponManagement from './pages/CouponManagement';
+import EmailTemplates from './pages/EmailTemplates';
+import ServerLogs from './pages/ServerLogs';
 import PublicTerms from './pages/PublicTerms';
 import PublicPrivacy from './pages/PublicPrivacy';
 
@@ -44,6 +47,7 @@ function App() {
             <Route element={<Layout />}>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/media" element={<MediaContent />} />
+              <Route path="/albums" element={<Albums />} />
               <Route path="/featured" element={<FeaturedBillboard />} />
               <Route path="/billboard" element={<FeaturedBillboard />} />
               <Route path="/hero-carousel" element={<FeaturedBillboard />} />
@@ -57,6 +61,8 @@ function App() {
               <Route path="/admin" element={<AdminAudit />} />
               <Route path="/broadcast" element={<BroadcastNotifications />} />
               <Route path="/notifications" element={<BroadcastNotifications />} />
+              <Route path="/emails" element={<EmailTemplates />} />
+              <Route path="/logs" element={<ServerLogs />} />
               <Route path="/store" element={<StoreManagement />} />
               <Route path="/coupons" element={<CouponManagement />} />
               <Route path="/settings" element={<Settings />} />

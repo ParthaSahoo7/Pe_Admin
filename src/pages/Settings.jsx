@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Bell,
+  Mail,
   DollarSign,
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -33,6 +34,7 @@ import {
 import Loader from '../components/Loader';
 import SystemDiagnosticsPanel from '../components/settings/SystemDiagnosticsPanel';
 import SecurityAccessPanel from '../components/settings/SecurityAccessPanel';
+import EmailRegistryPanel from '../components/settings/EmailRegistryPanel';
 import {
   FieldGroup,
   SaveStickyBar,
@@ -68,6 +70,10 @@ const HOME_SECTION_META = {
   podcasts: {
     label: 'Podcasts & Talk Shows',
     desc: 'Browse row for podcast episodes',
+  },
+  albums: {
+    label: 'Albums, EPs & Singles',
+    desc: 'Featured multi-track albums, EPs, singles & compilations',
   },
   playlists: {
     label: 'Curated Playlists',
@@ -121,6 +127,12 @@ const CATEGORIES = [
     label: 'System Health & Tests',
     desc: 'Check server status and send test emails or pushes',
     icon: Activity,
+  },
+  {
+    id: 'emails',
+    label: 'Emails & Coverage',
+    desc: 'See all configured emails, live previews & missing gaps',
+    icon: Mail,
   },
   {
     id: 'security',
@@ -649,6 +661,36 @@ const Settings = () => {
                   title="Mobile Home Screen Section Order"
                   subtitle="Use the arrows to move rows up or down, or click the eye icon to hide a row from listeners' Home tab."
                 >
+                  {(() => {
+                    const currentOrder = platformForm.homeSectionOrder || [];
+                    const missingKeys = Object.keys(HOME_SECTION_META).filter(
+                      (k) => !currentOrder.includes(k)
+                    );
+                    if (missingKeys.length === 0) return null;
+                    return (
+                      <div className="mb-3 p-3 rounded-xl bg-[#FF725E]/10 border border-[#FF725E]/30 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-gray-200">
+                          New home sections available:{' '}
+                          <span className="font-semibold text-white">
+                            {missingKeys.map((k) => HOME_SECTION_META[k]?.label || k).join(', ')}
+                          </span>
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPlatformForm((prev) => ({
+                              ...prev,
+                              homeSectionOrder: [...(prev?.homeSectionOrder || []), ...missingKeys],
+                            }))
+                          }
+                          className="px-3 py-1.5 rounded-lg bg-[#FF725E] hover:bg-[#e85d49] text-xs font-semibold text-white inline-flex items-center gap-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add to Home Order</span>
+                        </button>
+                      </div>
+                    );
+                  })()}
                   <div className="space-y-2.5">
                     {(platformForm.homeSectionOrder || []).map((sectionKey, idx) => {
                       const meta = HOME_SECTION_META[sectionKey] || { label: sectionKey, desc: '' };
@@ -1049,7 +1091,12 @@ const Settings = () => {
               <SystemDiagnosticsPanel adminEmail={user?.email || ''} />
             )}
 
-            {/* 7. ACCOUNT & TEAM ACCESS */}
+            {/* 7. EMAILS & COVERAGE */}
+            {activeCategory === 'emails' && (
+              <EmailRegistryPanel adminEmail={user?.email || ''} />
+            )}
+
+            {/* 8. ACCOUNT & TEAM ACCESS */}
             {activeCategory === 'security' && (
               <SecurityAccessPanel user={user} onLogout={handleLogout} />
             )}

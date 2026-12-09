@@ -1,7 +1,10 @@
 import React from 'react';
-import { Film, Music, Play, X, AlertCircle, ShoppingBag } from 'lucide-react';
+import { Film, Music, Disc3, Play, X, AlertCircle, ShoppingBag } from 'lucide-react';
 import Loader from '../Loader';
-import { useGetAnalyticsArtistDetailQuery } from '../../store/features/adminApi';
+import {
+  useGetAnalyticsAlbumDetailQuery,
+  useGetAnalyticsArtistDetailQuery,
+} from '../../store/features/adminApi';
 import InteractiveChart from './InteractiveChart';
 import {
   formatClockDuration,
@@ -194,7 +197,7 @@ export function MediaDeepDiveModal({
   );
 }
 
-export function ArtistDeepDiveModal({ artist, timeWindow = '28d', onClose, onSelectMedia }) {
+export function ArtistDeepDiveModal({ artist, timeWindow = '28d', onClose, onSelectMedia, onSelectAlbum }) {
   const { data: detail, isLoading, isFetching } = useGetAnalyticsArtistDetailQuery(
     artist?._id ? { id: artist._id, window: timeWindow } : undefined,
     { skip: !artist?._id }
@@ -204,6 +207,7 @@ export function ArtistDeepDiveModal({ artist, timeWindow = '28d', onClose, onSel
 
   const summary = detail?.artist || artist;
   const catalog = detail?.catalog || artist.topMedia || [];
+  const albums = detail?.albums || [];
   const dailyTrend = detail?.dailyTrend || [];
   const breakdown = detail?.breakdownByType || summary.breakdownByType || {};
   const retentionCurve = detail?.retentionCurve || [];
@@ -392,13 +396,14 @@ export function ArtistDeepDiveModal({ artist, timeWindow = '28d', onClose, onSel
               <h4 className="text-xs font-bold font-lexend text-white uppercase tracking-wider">
                 Catalog Breakdown by Format
               </h4>
-              <div className="grid grid-cols-3 gap-2.5 text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
                 {[
                   { key: 'music', label: 'Music', color: 'text-[#FF725E]' },
+                  { key: 'albums', label: 'Albums & EPs', color: 'text-amber-300' },
                   { key: 'movie', label: 'Video / Movies', color: 'text-blue-300' },
                   { key: 'podcast', label: 'Podcasts', color: 'text-emerald-300' },
                 ].map(({ key, label, color }) => {
-                  const row = breakdown[key] || { count: 0, views: 0, streams: 0, likes: 0, shares: 0, watchSeconds: 0, watchHours: 0 };
+                  const row = breakdown[key] || { count: 0, views: 0, streams: 0, likes: 0, shares: 0, watchSeconds: 0, watchHours: 0, saves: 0 };
                   return (
                     <div key={key} className="p-3 bg-gray-900 border border-gray-800 rounded-xl">
                       <span className={`text-[11px] font-semibold block ${color}`}>{label}</span>
@@ -406,7 +411,9 @@ export function ArtistDeepDiveModal({ artist, timeWindow = '28d', onClose, onSel
                         {row.count}
                       </span>
                       <span className="text-[10px] text-gray-400 block mt-0.5">
-                        {formatNumber(row.views)} views
+                        {key === 'albums'
+                          ? `${formatNumber(row.saves || 0)} saves`
+                          : `${formatNumber(row.views)} views`}
                       </span>
                       <span className="text-[10px] text-gray-500 block">
                         {formatWatchDuration(row.watchSeconds, row.watchHours)}
@@ -510,6 +517,75 @@ export function ArtistDeepDiveModal({ artist, timeWindow = '28d', onClose, onSel
             </div>
           )}
 
+          {/* Artist Albums Performance Table */}
+          {albums.length > 0 && (
+            <div>
+              <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 font-lexend flex items-center gap-1.5">
+                <Disc3 className="w-3.5 h-3.5 text-[#FF725E]" />
+                <span>Albums, EPs &amp; Singles ({albums.length}) — Click for Track-by-Track Report</span>
+              </h4>
+              <div className="bg-gray-950 rounded-xl border border-gray-800 overflow-x-auto">
+                <table className="w-full text-left text-xs min-w-[680px]">
+                  <thead className="bg-gray-900 text-gray-400 border-b border-gray-800">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Release</th>
+                      <th className="px-3 py-2 font-medium">Type &amp; Tracks</th>
+                      <th className="px-3 py-2 font-medium">Saves</th>
+                      <th className="px-3 py-2 font-medium">Views / Starts</th>
+                      <th className="px-3 py-2 font-medium">Watch Time</th>
+                      <th className="px-3 py-2 font-medium">Compl %</th>
+                      <th className="px-3 py-2 font-medium text-right">Downloads</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-800">
+                    {albums.map((alb) => (
+                      <tr
+                        key={alb._id}
+                        onClick={() => {
+                          if (onSelectAlbum) {
+                            onClose();
+                            onSelectAlbum(alb._id);
+                          }
+                        }}
+                        className={onSelectAlbum ? 'hover:bg-gray-900 transition-colors cursor-pointer' : ''}
+                      >
+                        <td className="px-3 py-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {alb.coverUrl ? (
+                              <img src={alb.coverUrl} alt={alb.title} className="w-8 h-8 rounded-lg object-cover bg-gray-800 flex-shrink-0" />
+                            ) : (
+                              <Disc3 className="w-4 h-4 text-[#FF725E] flex-shrink-0" />
+                            )}
+                            <span className="font-semibold text-white truncate max-w-[180px]">{alb.title}</span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-gray-300 uppercase font-mono text-[11px]">
+                          {alb.albumType} · {alb.trackCount} tracks
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-amber-300 font-semibold">
+                          {formatNumber(alb.savesCount)}
+                        </td>
+                        <td className="px-3 py-2.5 font-mono">
+                          <span className="text-emerald-400 font-semibold">{formatNumber(alb.totalViews)}</span>
+                          <span className="text-gray-500"> / {formatNumber(alb.windowStreams)}</span>
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-purple-300">
+                          {formatWatchDuration(alb.watchSeconds, alb.watchHours)}
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-gray-200">
+                          {alb.completionRate === null || alb.completionRate === undefined ? '—' : `${alb.completionRate}%`}
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-cyan-300 text-right">
+                          {formatNumber(alb.downloadsCount)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           {/* Complete Per-Release Table */}
           <div>
             <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 font-lexend">
@@ -599,6 +675,247 @@ export function ArtistDeepDiveModal({ artist, timeWindow = '28d', onClose, onSel
               </div>
             )}
           </div>
+        </div>
+
+        <div className="px-6 py-3.5 border-t border-gray-800 bg-gray-950 flex justify-end">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white rounded-xl text-xs font-semibold"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AlbumDeepDiveModal({ albumId, timeWindow = '28d', onClose, onSelectMedia }) {
+  const { data, isLoading, isFetching, error } = useGetAnalyticsAlbumDetailQuery(
+    albumId ? { id: albumId, window: timeWindow } : undefined,
+    { skip: !albumId }
+  );
+
+  if (!albumId) return null;
+
+  const album = data?.album;
+  const tracks = data?.tracks || [];
+  const dailyTrend = data?.dailyTrend || [];
+  const merchandise = data?.merchandise || [];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="relative w-full max-w-4xl bg-gradient-to-b from-gray-900 via-gray-900 to-gray-950 border border-gray-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-800 bg-gray-950">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#FF725E]/15 border border-[#FF725E]/30 flex items-center justify-center text-[#FF725E]">
+              <Disc3 className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold font-lexend text-white">Album Performance Deep-Dive</h3>
+              <p className="text-xs text-gray-400">Aggregate album reach, track-by-track drop-off &amp; saves</p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 text-gray-400 hover:text-white rounded-lg hover:bg-gray-800 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-5 sm:p-6 overflow-y-auto space-y-5 text-xs sm:text-sm">
+          {isLoading || isFetching ? (
+            <div className="py-12 text-center"><Loader /></div>
+          ) : error || !album ? (
+            <div className="p-6 bg-rose-950/30 border border-rose-800/50 rounded-xl flex items-center gap-3 text-rose-300 text-xs">
+              <AlertCircle className="w-5 h-5 flex-shrink-0" />
+              <span>{error?.data?.message || 'Unable to load analytics details for this album.'}</span>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-4 p-4 bg-gray-950 rounded-xl border border-gray-800">
+                {album.coverUrl ? (
+                  <img
+                    src={album.coverUrl}
+                    alt={album.title}
+                    className="w-16 h-16 rounded-xl object-cover bg-gray-800 flex-shrink-0 border border-gray-800"
+                  />
+                ) : (
+                  <div className="w-16 h-16 rounded-xl bg-gray-800 flex items-center justify-center text-[#FF725E] flex-shrink-0">
+                    <Disc3 className="w-7 h-7" />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="text-base font-bold font-lexend text-white truncate">{album.title}</h4>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#FF725E]/15 text-[#FF725E] border border-[#FF725E]/30">
+                      {album.albumType}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-400 mt-0.5 truncate">
+                    {album.artistName} • {album.trackCount} tracks • {formatClockDuration(album.totalDuration)}
+                    {album.label ? ` • ${album.label}` : ''}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+                <div className="p-3 bg-gray-950 rounded-xl border border-gray-800">
+                  <span className="text-[11px] text-gray-500 block">Views &amp; Starts</span>
+                  <span className="text-base font-bold font-mono text-white">{formatNumber(album.totalViews)}</span>
+                  <span className="text-[10px] text-gray-500 block">{formatNumber(album.windowStreams)} starts</span>
+                </div>
+                <div className="p-3 bg-gray-950 rounded-xl border border-gray-800">
+                  <span className="text-[11px] text-gray-500 block">Unique Listeners</span>
+                  <span className="text-base font-bold font-mono text-blue-300">{formatNumber(album.uniqueListeners)}</span>
+                  <span className="text-[10px] text-gray-500 block">{album.completionRate === null ? '—' : `${album.completionRate}% compl`}</span>
+                </div>
+                <div className="p-3 bg-gray-950 rounded-xl border border-gray-800">
+                  <span className="text-[11px] text-gray-500 block">Listen Time</span>
+                  <span className="text-base font-bold font-mono text-purple-400">
+                    {formatWatchDuration(album.watchSeconds, album.watchHours)}
+                  </span>
+                  <span className="text-[10px] text-gray-500 block">{formatNumber(album.completionsCount)} completions</span>
+                </div>
+                <div className="p-3 bg-gray-950 rounded-xl border border-gray-800">
+                  <span className="text-[11px] text-gray-500 block">Album Saves</span>
+                  <span className="text-base font-bold font-mono text-amber-400">{formatNumber(album.savesCount)}</span>
+                  <span className="text-[10px] text-gray-500 block">{formatNumber(album.favouritesCount)} track favs</span>
+                </div>
+                <div className="p-3 bg-gray-950 rounded-xl border border-gray-800 col-span-2 sm:col-span-1">
+                  <span className="text-[11px] text-gray-500 block">Reactions &amp; DL</span>
+                  <span className="text-base font-bold font-mono text-emerald-400">
+                    {album.likeRatio === null ? '—' : `${album.likeRatio}%`}
+                  </span>
+                  <span className="text-[10px] text-gray-500 block">
+                    {formatNumber(album.downloadsCount)} dl • {formatNumber(album.sharesCount)} sh
+                  </span>
+                </div>
+              </div>
+
+              {dailyTrend.length > 0 && (
+                <InteractiveChart
+                  title="Album Stream Trajectory"
+                  subtitle="Daily play starts and qualified track views across this album"
+                  data={dailyTrend}
+                  seriesOptions={[
+                    { key: 'streams', label: 'Starts', color: '#FF725E', formatter: formatNumber },
+                    { key: 'views', label: 'Qualified Views', color: '#3B82F6', formatter: formatNumber },
+                    { key: 'watchSeconds', label: 'Listen Time', color: '#A855F7', formatter: (v) => formatWatchDuration(v) },
+                    { key: 'downloads', label: 'Downloads', color: '#06B6D4', formatter: formatNumber },
+                  ]}
+                  defaultSeriesKey="streams"
+                  defaultMode="bars"
+                  compact
+                  heightClass="h-44"
+                  emptyMessage="No album playback telemetry recorded over this window."
+                />
+              )}
+
+              <div>
+                <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 font-lexend">
+                  Track-by-Track Retention &amp; Drop-Off ({tracks.length})
+                </h4>
+                {tracks.length === 0 ? (
+                  <p className="text-xs text-gray-500 p-4 bg-gray-950 rounded-xl border border-gray-800">
+                    No tracks attached to this release.
+                  </p>
+                ) : (
+                  <div className="bg-gray-950 rounded-xl border border-gray-800 overflow-x-auto">
+                    <table className="w-full text-left text-xs min-w-[740px]">
+                      <thead className="bg-gray-900 text-gray-400 border-b border-gray-800">
+                        <tr>
+                          <th className="px-3 py-2.5 font-medium">#</th>
+                          <th className="px-3 py-2.5 font-medium">Track</th>
+                          <th className="px-3 py-2.5 font-medium">Views / Starts</th>
+                          <th className="px-3 py-2.5 font-medium">Retention vs #1</th>
+                          <th className="px-3 py-2.5 font-medium">Listen Time</th>
+                          <th className="px-3 py-2.5 font-medium">Compl %</th>
+                          <th className="px-3 py-2.5 font-medium">👍 / DL</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-800">
+                        {tracks.map((tr) => (
+                          <tr
+                            key={tr._id}
+                            onClick={() => {
+                              if (onSelectMedia) {
+                                onClose();
+                                onSelectMedia(tr._id);
+                              }
+                            }}
+                            className={onSelectMedia ? 'hover:bg-gray-900 transition-colors cursor-pointer' : ''}
+                          >
+                            <td className="px-3 py-2.5 font-mono text-gray-500">{tr.trackNumber}</td>
+                            <td className="px-3 py-2.5">
+                              <p className="font-semibold text-white truncate max-w-[180px]">{tr.title}</p>
+                              <p className="text-[10px] text-gray-500">{formatClockDuration(tr.duration)}</p>
+                            </td>
+                            <td className="px-3 py-2.5 font-mono">
+                              <span className="text-emerald-400 font-semibold">{formatNumber(tr.views)}</span>
+                              <span className="text-gray-500"> / {formatNumber(tr.windowStreams)}</span>
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <div className="flex items-center gap-2">
+                                <div className="w-20 h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full bg-gradient-to-r from-[#FF725E] to-amber-400 rounded-full"
+                                    style={{ width: `${tr.retentionRelativeToFirstPercent || 0}%` }}
+                                  />
+                                </div>
+                                <span className="font-mono text-[11px] text-gray-300">
+                                  {tr.retentionRelativeToFirstPercent || 0}%
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-3 py-2.5 font-mono text-purple-300">
+                              {formatWatchDuration(tr.watchSeconds, tr.watchHours)}
+                            </td>
+                            <td className="px-3 py-2.5 font-mono text-gray-200">
+                              {tr.completionRate === null ? '—' : `${tr.completionRate}%`}
+                            </td>
+                            <td className="px-3 py-2.5 font-mono text-gray-300">
+                              {tr.likeCount || 0} 👍 · {tr.downloadCount || 0} dl
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {merchandise.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 font-lexend">
+                    Linked Merchandise ({merchandise.length})
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {merchandise.map((prod) => (
+                      <div key={prod._id} className="p-3 bg-gray-950 border border-gray-800 rounded-xl flex items-center justify-between text-xs">
+                        <div>
+                          <p className="font-semibold text-white">{prod.name}</p>
+                          <p className="text-[11px] text-gray-400">{prod.category} · {formatCurrency(prod.price)}</p>
+                        </div>
+                        <div className="text-right font-mono">
+                          <p className="text-amber-300 font-bold">{formatCurrency(prod.revenue)}</p>
+                          <p className="text-[10px] text-gray-500">{formatNumber(prod.unitsSold)} sold</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
         </div>
 
         <div className="px-6 py-3.5 border-t border-gray-800 bg-gray-950 flex justify-end">

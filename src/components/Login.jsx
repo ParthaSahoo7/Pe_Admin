@@ -112,9 +112,9 @@ const LoginForm = () => {
                             </button>
                         </div>
 
-                        <div className="text-center text-gray-400 mb-4 font-inter">or continue with</div>
+                        {/* <div className="text-center text-gray-400 mb-4 font-inter">or continue with</div> */}
 
-                        <div className="flex justify-center space-x-4 mb-4">
+                        {/* <div className="flex justify-center space-x-4 mb-4">
                             <div className="relative w-1/2">
                                 <div id="google-login-btn" style={{ display: 'none' }}></div>
                                 <button
@@ -140,11 +140,11 @@ const LoginForm = () => {
                                 />
                                 Apple
                             </button>
-                        </div>
+                        </div> */}
 
-                        <p className="text-center text-gray-400 text-sm mt-4 font-inter">
+                        {/* <p className="text-center text-gray-400 text-sm mt-4 font-inter">
                             Don’t have an account? <Link to="/signup" className="text-red-500 hover:underline font-inter">Signup</Link>
-                        </p>
+                        </p> */}
                         <div className="flex items-center justify-center gap-3 text-xs text-gray-500 pt-2">
                             <Link to="/terms" className="hover:text-gray-300 underline">Terms of Service</Link>
                             <span>·</span>

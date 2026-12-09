@@ -4,6 +4,7 @@ import Playlist from './Playlist';
 import Radio from './Radio';
 import MediaManagement from './MediaManagement';
 import FeaturedBillboard from '../pages/FeaturedBillboard';
+import Albums from '../pages/Albums';
 
 export default function MediaContent() {
   const context = useOutletContext();
@@ -13,6 +14,8 @@ export default function MediaContent() {
   switch (activeSubTab) {
     case 'Upload':
       return <MediaUpload />;
+    case 'Albums':
+      return <Albums />;
     case 'Playlist':
       return <MediaManagement onTabChange={setActiveSubTab} />;
     case 'Radio':

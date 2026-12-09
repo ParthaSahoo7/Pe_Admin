@@ -149,7 +149,7 @@ export default function AudienceTab({ audienceData, isLoading, error, onRetry, t
             <ListMusic className="w-4 h-4 text-[#FF725E]" />
             <h3 className="text-base font-bold font-lexend text-white">Library & Playlist Adoption</h3>
           </div>
-          <div className="grid grid-cols-3 gap-3 text-center text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-xs">
             <div className="p-3 bg-gray-950 rounded-xl border border-gray-800">
               <span className="text-[11px] text-gray-500 block">Total Playlists</span>
               <span className="text-lg font-bold font-mono text-white">{formatNumber(eng.totalPlaylists)}</span>
@@ -157,6 +157,10 @@ export default function AudienceTab({ audienceData, isLoading, error, onRetry, t
             <div className="p-3 bg-gray-950 rounded-xl border border-gray-800">
               <span className="text-[11px] text-gray-500 block">Public Playlists</span>
               <span className="text-lg font-bold font-mono text-emerald-400">{formatNumber(eng.publicPlaylists)}</span>
+            </div>
+            <div className="p-3 bg-gray-950 rounded-xl border border-gray-800">
+              <span className="text-[11px] text-gray-500 block">Album Saves</span>
+              <span className="text-lg font-bold font-mono text-amber-400">{formatNumber(eng.albumSaves)}</span>
             </div>
             <div className="p-3 bg-gray-950 rounded-xl border border-gray-800">
               <span className="text-[11px] text-gray-500 block">Avg Tracks</span>

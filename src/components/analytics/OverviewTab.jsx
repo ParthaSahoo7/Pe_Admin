@@ -14,6 +14,7 @@ import {
   Heart,
   Share2,
   CheckCircle2,
+  Disc3,
 } from 'lucide-react';
 import Loader from '../Loader';
 import KpiCard from './KpiCard';
@@ -49,7 +50,9 @@ export default function OverviewTab({
   error,
   onRetry,
   onInspectMedia,
+  onInspectAlbum,
   onExploreContent,
+  onExploreAlbums,
 }) {
   const [splitMetric, setSplitMetric] = useState('views'); // 'views' | 'count'
 
@@ -89,6 +92,8 @@ export default function OverviewTab({
   const topGenres = overview.topGenres || [];
   const viewsByType = overview.viewsByType || [];
   const recentActivity = overview.recentActivity || [];
+  const albumsStats = overview.albums || {};
+  const topAlbums = albumsStats.topAlbums || [];
 
   const seriesOptions = [
     { key: 'streams', label: 'Stream Starts', color: '#FF725E', formatter: formatNumber },
@@ -375,6 +380,78 @@ export default function OverviewTab({
           </div>
         )}
       </div>
+      </div>
+
+      {/* Albums & EPs Analytics Summary */}
+      <div className="min-w-0 overflow-hidden bg-gray-900 border border-gray-800 rounded-2xl p-5 shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-2">
+            <Disc3 className="w-4 h-4 text-[#FF725E]" />
+            <h3 className="text-base font-bold font-lexend text-white">
+              Albums, EPs &amp; Singles Performance
+            </h3>
+          </div>
+          <div className="flex items-center gap-4 text-xs">
+            <span className="text-gray-400">
+              <strong className="text-white font-mono">{formatNumber(albumsStats.published || 0)}</strong> /{' '}
+              <span className="font-mono">{formatNumber(albumsStats.total || 0)}</span> live
+            </span>
+            <span className="text-gray-400">
+              <strong className="text-amber-300 font-mono">{formatNumber(albumsStats.totalSaves || 0)}</strong> saves
+            </span>
+            <span className="text-gray-400">
+              <strong className="text-emerald-400 font-mono">{formatNumber(albumsStats.totalViews || 0)}</strong> views
+            </span>
+            {onExploreAlbums && (
+              <button
+                type="button"
+                onClick={onExploreAlbums}
+                className="text-xs text-[#FF725E] hover:underline font-medium"
+              >
+                Explore Albums →
+              </button>
+            )}
+          </div>
+        </div>
+
+        {topAlbums.length === 0 ? (
+          <p className="text-xs text-gray-500 py-6 text-center">No albums in catalog yet.</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {topAlbums.map((alb) => (
+              <button
+                key={alb._id}
+                type="button"
+                onClick={() => onInspectAlbum && onInspectAlbum(alb._id)}
+                className="p-3 bg-gray-950 hover:bg-gray-800/70 border border-gray-800 rounded-xl text-left transition-colors flex flex-col gap-2"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {alb.coverUrl ? (
+                    <img
+                      src={alb.coverUrl}
+                      alt={alb.title}
+                      className="w-10 h-10 rounded-lg object-cover bg-gray-800 flex-shrink-0"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-lg bg-gray-800 flex items-center justify-center text-[#FF725E] flex-shrink-0">
+                      <Disc3 className="w-4 h-4" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-white truncate">{alb.title}</p>
+                    <p className="text-[10px] text-gray-400 truncate uppercase">
+                      {alb.albumType} · {alb.trackCount} tracks
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-mono pt-1 border-t border-gray-800/70">
+                  <span className="text-emerald-400">{formatNumber(alb.totalViews)} views</span>
+                  <span className="text-amber-300">{formatNumber(alb.savesCount)} saves</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

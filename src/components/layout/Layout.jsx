@@ -15,7 +15,7 @@ import Settings from '../../assets/nav_icon/settings.png';
 import Admin from '../../assets/nav_icon/admin.png';
 import { useState, useEffect, useRef } from 'react';
 
-import { Bell, UserCheck, Sparkles, LogOut, Tag } from 'lucide-react';
+import { Bell, Mail, Terminal, UserCheck, Sparkles, LogOut, Tag, Disc3 } from 'lucide-react';
 
 const Layout = () => {
   const location = useLocation();
@@ -78,17 +78,21 @@ const Layout = () => {
       path: '/media',
       subTabs: [
         { name: 'Upload', path: '/media' },
+        { name: 'Albums', path: '/media' },
         { name: 'Playlist', path: '/media' },
         { name: 'Radio', path: '/media' },
         { name: 'Hero Carousel', path: '/featured' },
       ],
     },
+    { name: 'Albums', icon: Disc3, path: '/albums' },
     { name: 'Hero Billboard', icon: Sparkles, path: '/featured' },
     { name: 'Subscription', icon: Subcription, path: '/subscription' },
     { name: 'User', icon: User, path: '/user' },
     { name: 'Artist', icon: Artist, path: '/artist' },
     { name: 'Applications', icon: UserCheck, path: '/applications' },
     { name: 'Broadcast', icon: Bell, path: '/broadcast' },
+    { name: 'Emails', icon: Mail, path: '/emails' },
+    { name: 'Server Logs', icon: Terminal, path: '/logs' },
     { name: 'Analytics', icon: Analytics, path: '/analytics' },
     { name: 'Payment', icon: Payment, path: '/payment' },
     { name: 'Admin', icon: Admin, path: '/admin' },

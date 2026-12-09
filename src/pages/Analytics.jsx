@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, TrendingUp, Film, Users, DollarSign, ShieldCheck, Radio, Download, RefreshCw } from 'lucide-react';
+import { BarChart3, TrendingUp, Film, Disc3, Users, DollarSign, ShieldCheck, Radio, Download, RefreshCw } from 'lucide-react';
 import { toast } from 'react-toastify';
 import {
   useGetAnalyticsOverviewQuery,
   useGetAnalyticsMediaQuery,
+  useGetAnalyticsAlbumsQuery,
   useGetAnalyticsArtistsQuery,
   useGetAnalyticsRadioQuery,
   useGetAnalyticsMediaDetailQuery,
@@ -13,11 +14,12 @@ import {
 import MediaPreviewModal from '../components/MediaPreviewModal';
 import OverviewTab from '../components/analytics/OverviewTab';
 import ContentTab from '../components/analytics/ContentTab';
+import AlbumsAnalyticsTab from '../components/analytics/AlbumsAnalyticsTab';
 import ArtistsTab from '../components/analytics/ArtistsTab';
 import RadioAnalyticsTab from '../components/analytics/RadioAnalyticsTab';
 import AudienceTab from '../components/analytics/AudienceTab';
 import CommerceTab from '../components/analytics/CommerceTab';
-import { MediaDeepDiveModal, ArtistDeepDiveModal } from '../components/analytics/AnalyticsModals';
+import { MediaDeepDiveModal, ArtistDeepDiveModal, AlbumDeepDiveModal } from '../components/analytics/AnalyticsModals';
 import { downloadAnalyticsCsv } from '../components/analytics/analyticsFormatters';
 
 function useDebouncedValue(value, delay = 300) {
@@ -45,11 +47,19 @@ export default function Analytics() {
   const [artistSortOrder, setArtistSortOrder] = useState('desc');
   const [artistPage, setArtistPage] = useState(1);
 
+  const [albumSearch, setAlbumSearch] = useState('');
+  const [albumType, setAlbumType] = useState('all');
+  const [albumSortBy, setAlbumSortBy] = useState('views');
+  const [albumSortOrder, setAlbumSortOrder] = useState('desc');
+  const [albumPage, setAlbumPage] = useState(1);
+
   const [inspectMediaId, setInspectMediaId] = useState(null);
+  const [inspectAlbumId, setInspectAlbumId] = useState(null);
   const [inspectArtist, setInspectArtist] = useState(null);
   const [previewMediaId, setPreviewMediaId] = useState(null);
 
   const debouncedMediaSearch = useDebouncedValue(mediaSearch);
+  const debouncedAlbumSearch = useDebouncedValue(albumSearch);
   const debouncedArtistSearch = useDebouncedValue(artistSearch);
 
   const overviewQuery = useGetAnalyticsOverviewQuery({ window: timeWindow });
@@ -60,6 +70,15 @@ export default function Analytics() {
     sortBy: mediaSortBy,
     sortOrder: mediaSortOrder,
     page: mediaPage,
+    limit: 20,
+  });
+  const albumsQuery = useGetAnalyticsAlbumsQuery({
+    window: timeWindow,
+    search: debouncedAlbumSearch.trim() || undefined,
+    albumType: albumType !== 'all' ? albumType : undefined,
+    sortBy: albumSortBy,
+    sortOrder: albumSortOrder,
+    page: albumPage,
     limit: 20,
   });
   const artistQuery = useGetAnalyticsArtistsQuery({
@@ -83,6 +102,7 @@ export default function Analytics() {
   const isAnyFetching =
     overviewQuery.isFetching ||
     mediaQuery.isFetching ||
+    albumsQuery.isFetching ||
     artistQuery.isFetching ||
     radioQuery.isFetching ||
     audienceQuery.isFetching ||
@@ -91,6 +111,7 @@ export default function Analytics() {
   const handleRefresh = () => {
     overviewQuery.refetch();
     mediaQuery.refetch();
+    albumsQuery.refetch();
     artistQuery.refetch();
     radioQuery.refetch();
     audienceQuery.refetch();
@@ -102,12 +123,37 @@ export default function Analytics() {
     setExporting(true);
     try {
       await downloadAnalyticsCsv({
-        scope: activeTab === 'artists' ? 'artists' : 'media',
+        scope:
+          activeTab === 'artists'
+            ? 'artists'
+            : activeTab === 'albums'
+            ? 'albums'
+            : 'media',
         window: timeWindow,
-        search: activeTab === 'artists' ? artistSearch.trim() : mediaSearch.trim(),
-        type: activeTab === 'artists' ? undefined : mediaType,
-        sortBy: activeTab === 'artists' ? artistSortBy : mediaSortBy,
-        sortOrder: activeTab === 'artists' ? artistSortOrder : mediaSortOrder,
+        search:
+          activeTab === 'artists'
+            ? artistSearch.trim()
+            : activeTab === 'albums'
+            ? albumSearch.trim()
+            : mediaSearch.trim(),
+        type:
+          activeTab === 'artists'
+            ? undefined
+            : activeTab === 'albums'
+            ? albumType
+            : mediaType,
+        sortBy:
+          activeTab === 'artists'
+            ? artistSortBy
+            : activeTab === 'albums'
+            ? albumSortBy
+            : mediaSortBy,
+        sortOrder:
+          activeTab === 'artists'
+            ? artistSortOrder
+            : activeTab === 'albums'
+            ? albumSortOrder
+            : mediaSortOrder,
       });
       toast.success('Analytics CSV downloaded');
     } catch (e) {
@@ -120,6 +166,7 @@ export default function Analytics() {
   const tabs = [
     { id: 'overview', label: 'Platform Overview', icon: TrendingUp },
     { id: 'content', label: 'Content Performance', icon: Film, count: mediaQuery.data?.pagination?.total },
+    { id: 'albums', label: 'Albums & EPs', icon: Disc3, count: albumsQuery.data?.pagination?.total },
     { id: 'artists', label: 'Creators & Artists', icon: Users, count: artistQuery.data?.pagination?.total },
     { id: 'radio', label: 'Radio & Stations', icon: Radio, count: radioQuery.data?.summary?.liveListenersNow },
     { id: 'audience', label: 'Audience & Funnel', icon: ShieldCheck },
@@ -177,7 +224,7 @@ export default function Analytics() {
             <RefreshCw className={`w-4 h-4 ${isAnyFetching ? 'animate-spin text-[#FF725E]' : ''}`} />
           </button>
 
-          {(activeTab === 'content' || activeTab === 'artists') && (
+          {(activeTab === 'content' || activeTab === 'albums' || activeTab === 'artists') && (
             <button
               onClick={handleExport}
               disabled={exporting}
@@ -222,7 +269,9 @@ export default function Analytics() {
           error={overviewQuery.error}
           onRetry={overviewQuery.refetch}
           onInspectMedia={setInspectMediaId}
+          onInspectAlbum={setInspectAlbumId}
           onExploreContent={() => setActiveTab('content')}
+          onExploreAlbums={() => setActiveTab('albums')}
         />
       )}
 
@@ -249,6 +298,31 @@ export default function Analytics() {
           onPageChange={setMediaPage}
           onInspectMedia={setInspectMediaId}
           onPreviewMedia={setPreviewMediaId}
+        />
+      )}
+
+      {activeTab === 'albums' && (
+        <AlbumsAnalyticsTab
+          albumsData={albumsQuery.data}
+          isLoading={albumsQuery.isLoading}
+          error={albumsQuery.error}
+          onRetry={albumsQuery.refetch}
+          search={albumSearch}
+          onSearchChange={(val) => {
+            setAlbumSearch(val);
+            setAlbumPage(1);
+          }}
+          albumType={albumType}
+          onAlbumTypeChange={(val) => {
+            setAlbumType(val);
+            setAlbumPage(1);
+          }}
+          sortBy={albumSortBy}
+          onSortByChange={setAlbumSortBy}
+          sortOrder={albumSortOrder}
+          onToggleSortOrder={() => setAlbumSortOrder((o) => (o === 'desc' ? 'asc' : 'desc'))}
+          onPageChange={setAlbumPage}
+          onInspectAlbum={setInspectAlbumId}
         />
       )}
 
@@ -315,6 +389,14 @@ export default function Analytics() {
         artist={inspectArtist}
         timeWindow={timeWindow}
         onClose={() => setInspectArtist(null)}
+        onSelectMedia={setInspectMediaId}
+        onSelectAlbum={setInspectAlbumId}
+      />
+
+      <AlbumDeepDiveModal
+        albumId={inspectAlbumId}
+        timeWindow={timeWindow}
+        onClose={() => setInspectAlbumId(null)}
         onSelectMedia={setInspectMediaId}
       />
 
