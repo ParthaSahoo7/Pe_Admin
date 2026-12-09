@@ -16,6 +16,7 @@ import Admin from '../../assets/nav_icon/admin.png';
 import { useState, useEffect, useRef } from 'react';
 
 import { Bell, Mail, Terminal, UserCheck, Sparkles, LogOut, Tag, Disc3 } from 'lucide-react';
+import BrandLogo from '../BrandLogo';
 
 const Layout = () => {
   const location = useLocation();
@@ -124,9 +125,7 @@ const Layout = () => {
         }`}
       >
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#FF725E] to-[#FF9B8A] flex items-center justify-center font-extrabold text-white shadow-md shadow-[#FF725E]/30 text-xs">
-            PE
-          </div>
+          <BrandLogo size={32} />
           <div>
             <span className="font-extrabold text-xs tracking-wide uppercase text-white block leading-tight">Music Collision Radio</span>
             <span className="text-[10px] text-[#FF725E] uppercase tracking-wider font-semibold block leading-tight mt-0.5">Admin Portal</span>
@@ -151,9 +150,7 @@ const Layout = () => {
         {/* Logo Header */}
         <div className="p-4 pb-3 border-b border-gray-800/80 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#FF725E] to-[#FF9B8A] flex items-center justify-center font-extrabold text-white shadow-md shadow-[#FF725E]/30 text-xs">
-              PE
-            </div>
+            <BrandLogo size={38} />
             <div>
               <span className="font-extrabold text-xs tracking-wide uppercase text-white block leading-tight">Music Collision Radio</span>
               <span className="text-[10px] text-[#FF725E] uppercase tracking-wider font-semibold block leading-tight mt-0.5">Admin Portal</span>

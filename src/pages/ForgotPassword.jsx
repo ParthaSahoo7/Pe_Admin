@@ -7,6 +7,7 @@ import {
   useResetPasswordMutation,
 } from '../store/features/authApi';
 import BackgroundImg from '../assets/backgroundimg.png';
+import BrandLogo from '../components/BrandLogo';
 
 const ForgotPassword = () => {
   const [step, setStep] = useState(1); // 1: Send OTP, 2: Verify OTP, 3: New Password
@@ -88,8 +89,15 @@ const ForgotPassword = () => {
         backgroundRepeat: 'no-repeat',
       }}
     >
-      <div className="flex w-[450px] bg-black rounded-lg shadow-lg overflow-hidden border border-gray-800">
+      <div className="flex w-[450px] bg-black rounded-xl shadow-2xl overflow-hidden border border-gray-800">
         <div className="w-full p-8 flex flex-col">
+          <div className="flex items-center gap-3 mb-5 pb-4 border-b border-gray-800/80">
+            <BrandLogo size={40} />
+            <div>
+              <span className="font-lexend font-extrabold text-sm tracking-wide uppercase text-white block leading-tight">Music Collision Radio</span>
+              <span className="text-[11px] text-[#FF725E] uppercase tracking-wider font-semibold block leading-tight mt-0.5">Admin Portal</span>
+            </div>
+          </div>
           <h2 className="text-2xl font-bold text-red-500 mb-2 text-left font-lexend">
             {step === 1 && 'Reset Password'}
             {step === 2 && 'Enter OTP Code'}

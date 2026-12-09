@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Music, ShieldCheck, FileText, Printer, ArrowRight } from 'lucide-react';
+import { ShieldCheck, FileText, Printer, ArrowRight } from 'lucide-react';
 import { LEGAL_META } from '../data/legalDocuments';
+import BrandLogo from './BrandLogo';
 
 export default function PublicLegalLayout({ activePage, documentData }) {
   const scrollToSection = (num) => {
@@ -15,9 +16,7 @@ export default function PublicLegalLayout({ activePage, documentData }) {
       <header className="sticky top-0 z-30 border-b border-gray-800/80 bg-[#070A10]/90 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <Link to="/terms" className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#FF725E] to-[#FF9B8A] flex items-center justify-center shadow-lg shadow-[#FF725E]/25 flex-shrink-0">
-              <Music className="w-5 h-5 text-white" />
-            </div>
+            <BrandLogo size={38} />
             <div className="min-w-0">
               <span className="font-lexend font-extrabold text-sm sm:text-base tracking-wide text-white block truncate">
                 {LEGAL_META.brand}

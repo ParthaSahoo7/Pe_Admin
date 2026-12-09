@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useLoginMutation } from '../store/features/authApi';
 import BackgroundImg from '../assets/backgroundimg.png';
 import PasswordIcon from '../assets/passwordicon.png';
+import BrandLogo from './BrandLogo';
 import { loginSuccess } from '../store/features/authSlice';
 
 
@@ -65,8 +66,15 @@ const LoginForm = () => {
                 backgroundRepeat: 'no-repeat',
             }}
         >
-            <div className="flex w-[450px] h-[550px]  bg-black rounded-lg shadow-lg overflow-hidden">
+            <div className="flex w-[450px] min-h-[550px] bg-black rounded-xl border border-gray-800 shadow-2xl overflow-hidden">
                 <div className="w-full p-8 flex flex-col ">
+                    <div className="flex items-center gap-3 mb-5 pb-4 border-b border-gray-800/80">
+                        <BrandLogo size={42} />
+                        <div>
+                            <span className="font-lexend font-extrabold text-sm tracking-wide uppercase text-white block leading-tight">Music Collision Radio</span>
+                            <span className="text-[11px] text-[#FF725E] uppercase tracking-wider font-semibold block leading-tight mt-0.5">Admin Portal</span>
+                        </div>
+                    </div>
                     <h2 className="text-2xl font-bold text-red-500 mb-2 text-left font-lexend">Welcome!</h2>
                     {error && <div className="text-red-500 text-sm mb-4">{error}</div>}
 
@@ -99,9 +107,9 @@ const LoginForm = () => {
                                 <img src={PasswordIcon} alt="Toggle Password" className="w-5 h-4" />
                             </span>
                         </div>
-                        <p className="text-right text-sm text-gray-400 mb-4 font-inter">
+                        {/* <p className="text-right text-sm text-gray-400 mb-4 font-inter">
                             <Link to="/forgotpassword" className="text-red-500 hover:underline font-inter">Forgot Password?</Link>
-                        </p>
+                        </p> */}
                         <div className='pt-12 '>
                             <button
                                 type="submit"

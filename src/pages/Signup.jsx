@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import { useRegisterMutation } from '../store/features/authApi';
 import BackgroundImg from '../assets/backgroundimg.png';
 import PasswordIcon from '../assets/passwordicon.png';
+import BrandLogo from '../components/BrandLogo';
 
 const Signup = () => {
   const [formData, setFormData] = useState({
@@ -55,8 +56,15 @@ const Signup = () => {
         backgroundRepeat: 'no-repeat',
       }}
     >
-      <div className="flex w-[450px] bg-black rounded-lg shadow-lg overflow-hidden border border-gray-800">
+      <div className="flex w-[450px] bg-black rounded-xl shadow-2xl overflow-hidden border border-gray-800">
         <div className="w-full p-8 flex flex-col">
+          <div className="flex items-center gap-3 mb-5 pb-4 border-b border-gray-800/80">
+            <BrandLogo size={40} />
+            <div>
+              <span className="font-lexend font-extrabold text-sm tracking-wide uppercase text-white block leading-tight">Music Collision Radio</span>
+              <span className="text-[11px] text-[#FF725E] uppercase tracking-wider font-semibold block leading-tight mt-0.5">Admin Portal</span>
+            </div>
+          </div>
           <h2 className="text-2xl font-bold text-red-500 mb-2 text-left font-lexend">Create Account</h2>
           <p className="text-gray-400 text-sm mb-4">Register for administrative access</p>
 
