@@ -32,6 +32,7 @@ function App() {
   return (
     <div className="font-lexend bg-black text-white min-h-screen">
       <Router>
+        
         <Routes>
           <Route path="/" element={<LoginForm />} />
           <Route path="/login" element={<LoginForm />} />
