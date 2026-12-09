@@ -196,7 +196,7 @@ const Dashboard = () => {
 
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <BrandLogo size={46} />
+            <BrandLogo size={46} expandable />
             <div>
               <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#FF8675]">
                 Music Collision Radio · Command Center

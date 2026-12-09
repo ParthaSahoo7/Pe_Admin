@@ -125,7 +125,7 @@ const Layout = () => {
         }`}
       >
         <div className="flex items-center gap-2.5">
-          <BrandLogo size={32} />
+          <BrandLogo size={32} expandable />
           <div>
             <span className="font-extrabold text-xs tracking-wide uppercase text-white block leading-tight">Music Collision Radio</span>
             <span className="text-[10px] text-[#FF725E] uppercase tracking-wider font-semibold block leading-tight mt-0.5">Admin Portal</span>
@@ -150,7 +150,7 @@ const Layout = () => {
         {/* Logo Header */}
         <div className="p-4 pb-3 border-b border-gray-800/80 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <BrandLogo size={38} />
+            <BrandLogo size={38} expandable />
             <div>
               <span className="font-extrabold text-xs tracking-wide uppercase text-white block leading-tight">Music Collision Radio</span>
               <span className="text-[10px] text-[#FF725E] uppercase tracking-wider font-semibold block leading-tight mt-0.5">Admin Portal</span>
