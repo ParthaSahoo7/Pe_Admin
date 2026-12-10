@@ -27,6 +27,7 @@ import EmailTemplates from './pages/EmailTemplates';
 import ServerLogs from './pages/ServerLogs';
 import PublicTerms from './pages/PublicTerms';
 import PublicPrivacy from './pages/PublicPrivacy';
+import PublicDeleteAccount from './pages/PublicDeleteAccount';
 
 function App() {
   return (
@@ -42,6 +43,9 @@ function App() {
           <Route path="/terms-of-service" element={<PublicTerms />} />
           <Route path="/privacy" element={<PublicPrivacy />} />
           <Route path="/privacy-policy" element={<PublicPrivacy />} />
+          <Route path="/delete-account" element={<PublicDeleteAccount />} />
+          <Route path="/account-deletion" element={<PublicDeleteAccount />} />
+          <Route path="/data-deletion" element={<PublicDeleteAccount />} />
 
           {/* Authenticated Admin Portal Routes */}
           <Route element={<ProtectedRoute />}>

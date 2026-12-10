@@ -153,10 +153,12 @@ const LoginForm = () => {
                         {/* <p className="text-center text-gray-400 text-sm mt-4 font-inter">
                             Don’t have an account? <Link to="/signup" className="text-red-500 hover:underline font-inter">Signup</Link>
                         </p> */}
-                        <div className="flex items-center justify-center gap-3 text-xs text-gray-500 pt-2">
+                        <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-gray-500 pt-2">
                             <Link to="/terms" className="hover:text-gray-300 underline">Terms of Service</Link>
                             <span>·</span>
                             <Link to="/privacy" className="hover:text-gray-300 underline">Privacy Policy</Link>
+                            <span>·</span>
+                            <Link to="/delete-account" className="hover:text-gray-300 underline">Delete Account</Link>
                         </div>
                     </form>
                 </div>

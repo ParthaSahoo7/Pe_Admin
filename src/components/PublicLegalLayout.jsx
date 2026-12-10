@@ -1,10 +1,22 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, FileText, Printer, ArrowRight } from 'lucide-react';
+import { ShieldCheck, FileText, Printer, ArrowRight, UserX } from 'lucide-react';
 import { LEGAL_META } from '../data/legalDocuments';
 import BrandLogo from './BrandLogo';
 
-export default function PublicLegalLayout({ activePage, documentData }) {
+export default function PublicLegalLayout({
+  activePage,
+  documentData,
+  quickLinks,
+  topContent = null,
+  showSections = true,
+  brandOverride,
+  websiteOverride,
+}) {
+  const brandName = brandOverride || LEGAL_META.brand;
+  const websiteUrl = websiteOverride || LEGAL_META.website;
+  const navItems = quickLinks || documentData.sections || [];
+
   const scrollToSection = (num) => {
     const el = document.getElementById(`section-${num}`);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -19,7 +31,7 @@ export default function PublicLegalLayout({ activePage, documentData }) {
             <BrandLogo size={38} />
             <div className="min-w-0">
               <span className="font-lexend font-extrabold text-sm sm:text-base tracking-wide text-white block truncate">
-                {LEGAL_META.brand}
+                {brandName}
               </span>
               <span className="text-[10px] uppercase tracking-widest text-[#FF725E] font-semibold block">
                 Legal &amp; Trust Center
@@ -51,6 +63,17 @@ export default function PublicLegalLayout({ activePage, documentData }) {
               <span>Privacy</span>
             </Link>
             <Link
+              to="/delete-account"
+              className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
+                activePage === 'delete-account'
+                  ? 'bg-[#FF725E] text-white'
+                  : 'text-gray-300 hover:bg-gray-800'
+              }`}
+            >
+              <UserX className="w-3.5 h-3.5" />
+              <span>Delete Account</span>
+            </Link>
+            <Link
               to="/login"
               className="hidden sm:flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 transition-colors"
             >
@@ -71,7 +94,7 @@ export default function PublicLegalLayout({ activePage, documentData }) {
                 Quick Contents
               </p>
               <ul className="space-y-1.5 text-xs">
-                {documentData.sections.map((sec) => (
+                {navItems.map((sec) => (
                   <li key={sec.number}>
                     <button
                       type="button"
@@ -105,7 +128,7 @@ export default function PublicLegalLayout({ activePage, documentData }) {
               </div>
 
               <h1 className="text-2xl sm:text-4xl font-extrabold font-lexend text-white">
-                {LEGAL_META.brand} — {documentData.title}
+                {brandName} — {documentData.title}
               </h1>
 
               <div className="flex flex-wrap gap-4 mt-4 text-xs text-gray-400">
@@ -116,12 +139,14 @@ export default function PublicLegalLayout({ activePage, documentData }) {
                   Last Updated: <strong className="text-gray-200">{documentData.lastUpdated}</strong>
                 </span>
                 <span>
-                  Website: <strong className="text-gray-200">{LEGAL_META.website}</strong>
+                  Website: <strong className="text-gray-200">{websiteUrl}</strong>
                 </span>
               </div>
             </div>
 
-            {documentData.sections.map((sec) => (
+            {topContent}
+
+            {showSections && documentData.sections.map((sec) => (
               <section
                 key={sec.number}
                 id={`section-${sec.number}`}

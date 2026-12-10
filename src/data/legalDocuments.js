@@ -1,14 +1,17 @@
 export const LEGAL_META = {
   brand: 'Music Collision Radio',
   shortBrand: 'Music Collision',
+  developerName: 'Music Collision Radio',
+  packageId: 'com.peententainment.musicapp',
   effectiveDate: 'November 24, 2026',
-  lastUpdated: 'November 24, 2026',
+  lastUpdated: 'December 10, 2026',
   website: 'www.musiccollisionradio.com',
+  deleteAccountPath: '/delete-account',
   platform: 'Music Collision Radio Mobile Application and Website',
   operator: '[Insert registered legal business entity]',
-  supportEmail: '[Insert official support email]',
-  legalEmail: '[Insert official legal/support email]',
-  privacyEmail: '[Insert privacy email]',
+  supportEmail: 'jamezbrooks@gmail.com',
+  legalEmail: 'jamezbrooks@gmail.com',
+  privacyEmail: 'jamezbrooks@gmail.com',
   businessAddress: '[Insert official business mailing address]',
   copyrightAgent: '[Insert designated agent name and contact information]',
 };
@@ -449,6 +452,158 @@ export const PRIVACY_POLICY = {
         `Privacy Email: ${LEGAL_META.privacyEmail}`,
         `Legal Business Entity: ${LEGAL_META.operator}`,
         `Business Address: ${LEGAL_META.businessAddress}`,
+      ],
+    },
+  ],
+};
+
+export const ACCOUNT_DELETION_POLICY = {
+  title: 'Account & Data Deletion',
+  effectiveDate: LEGAL_META.effectiveDate,
+  lastUpdated: LEGAL_META.lastUpdated,
+  appName: LEGAL_META.brand,
+  developerName: LEGAL_META.developerName,
+  packageId: LEGAL_META.packageId,
+  supportEmail: LEGAL_META.privacyEmail,
+  acknowledgment:
+    'Music Collision Radio (developer: Music Collision Radio) provides permanent self-service account deletion inside the mobile app, via this public web portal, and by verified email request.',
+  deletionMethods: [
+    {
+      id: 'in-app',
+      badge: 'Recommended · Instant',
+      title: 'Option 1: Delete Directly Inside the Music Collision Radio App',
+      steps: [
+        'Open the Music Collision Radio app on Android or iOS and sign in to your account.',
+        'Tap the Profile tab in the bottom navigation bar.',
+        'Open Settings (gear icon) and scroll to Security & Privacy.',
+        'Tap Delete account and confirm Delete Permanently.',
+      ],
+    },
+    {
+      id: 'web-form',
+      badge: 'Self-Service · Instant',
+      title: 'Option 2: Request Deletion Online Using the Web Form Below',
+      steps: [
+        'Enter the email address and password associated with your Music Collision Radio account in the form below.',
+        'Type DELETE in the confirmation box and acknowledge the retention and subscription notice.',
+        'Click Permanently Delete My Account to verify your credentials and remove your account immediately.',
+      ],
+    },
+    {
+      id: 'email',
+      badge: 'For Google / Apple Sign-In or Locked Accounts',
+      title: 'Option 3: Submit a Deletion Request by Email',
+      steps: [
+        `Send an email from your registered account email address to ${LEGAL_META.privacyEmail} with the subject "Account Deletion Request — Music Collision Radio".`,
+        'Include your registered email address and username so our support team can verify ownership.',
+        'Verified email deletion requests are processed within 7 business days (and no later than 30 days).',
+      ],
+    },
+  ],
+  deletedData: [
+    {
+      category: 'Account & Profile Identity',
+      details:
+        'Full name, username, email address, phone number, password hash, Google/Apple OAuth identifiers, profile photo, and bio.',
+      timing: 'Deleted immediately upon confirmation',
+    },
+    {
+      category: 'Listening History & Preferences',
+      details:
+        'Play history, playback resume timestamps, personalized mix preferences, and search history.',
+      timing: 'Deleted immediately upon confirmation',
+    },
+    {
+      category: 'Library, Playlists & Social Activity',
+      details:
+        'Saved playlists, favorite tracks/albums/podcasts, artist follows, and notification inbox records.',
+      timing: 'Deleted immediately upon confirmation',
+    },
+    {
+      category: 'Device Tokens & Saved Checkout Details',
+      details:
+        'Active login sessions, push notification device tokens, saved shipping addresses, store cart, and wishlists.',
+      timing: 'Deleted immediately upon confirmation',
+    },
+  ],
+  retainedData: [
+    {
+      category: 'Billing, Order, Royalty & Tax Records',
+      details:
+        'Subscription transaction IDs, merchandise order invoices, refund/chargeback records, and artist payout/tax accounting ledgers (full payment card numbers are never stored by Music Collision Radio).',
+      retentionPeriod: 'Retained up to 7 years',
+      reason: 'Required for statutory tax, financial accounting, audit, and dispute/fraud compliance.',
+    },
+    {
+      category: 'Encrypted Disaster-Recovery Backups',
+      details:
+        'Automated encrypted database snapshots maintained solely for system integrity and disaster recovery.',
+      retentionPeriod: 'Purged within 30 days',
+      reason: 'Automatically overwritten as rolling backup snapshots expire; isolated from active use.',
+    },
+    {
+      category: 'Distributed Artist & Label Catalog Records',
+      details:
+        'Released audio/video catalog metadata and contractual accounting tied to active distribution or label agreements.',
+      retentionPeriod: 'Per written agreement until settled or taken down',
+      reason: 'Governed by separate Artist or Record Label Agreements and third-party takedown timelines.',
+    },
+  ],
+  importantNotes: [
+    'Active Subscriptions: Deleting your Music Collision Radio account does not automatically cancel recurring subscriptions billed via Google Play or the Apple App Store. Please cancel active store subscriptions in Google Play Subscriptions or Apple ID Account Settings.',
+    'Offline Downloads: Any encrypted songs or videos downloaded for offline playback on your device are cleared when you sign out or uninstall the Music Collision Radio app.',
+  ],
+  sections: [
+    {
+      number: '1',
+      heading: 'App & Developer Reference',
+      paragraphs: [
+        `This official account and data deletion page applies to the ${LEGAL_META.brand} mobile application (package ID: ${LEGAL_META.packageId}), published and operated by ${LEGAL_META.developerName}.`,
+      ],
+    },
+    {
+      number: '2',
+      heading: 'How to Request Account Deletion',
+      paragraphs: [
+        'You can permanently delete your Music Collision Radio account immediately inside the mobile app (Profile → Settings → Delete account), directly on this page using the self-service verification form, or by emailing our privacy team.',
+      ],
+      bullets: [
+        'In-App: Open Music Collision Radio → Profile → Settings → Delete account → Delete Permanently.',
+        'Web Self-Service: Complete the Request Account Deletion form on this page with your email and password.',
+        `Email Request: Write from your registered email to ${LEGAL_META.privacyEmail} with subject "Account Deletion Request — Music Collision Radio".`,
+      ],
+    },
+    {
+      number: '3',
+      heading: 'Data Deleted Immediately',
+      paragraphs: [
+        'Once your deletion request is confirmed, the following personal data is permanently removed or anonymized from active systems:',
+      ],
+      bullets: [
+        'Account profile details, login credentials, OAuth tokens, and active device sessions.',
+        'Listening history, playback resume progress, search history, and personalization settings.',
+        'User-created playlists, favorites, artist follows, notification inbox, and push device tokens.',
+        'Saved shipping addresses, merchandise cart items, and store wishlists.',
+      ],
+    },
+    {
+      number: '4',
+      heading: 'Data Retained & Retention Periods',
+      paragraphs: [
+        'Certain limited records are retained only where legally required or contractually necessary:',
+      ],
+      bullets: [
+        'Billing, subscription, merchandise order, royalty, and tax compliance records: retained for up to 7 years to satisfy financial, tax, audit, and chargeback obligations.',
+        'Encrypted disaster-recovery backups: automatically purged within 30 days on rolling backup rotation.',
+        'Artist/label distributed catalog & payout ledgers: governed by the applicable written agreement until settled or removed.',
+      ],
+    },
+    {
+      number: '5',
+      heading: 'Subscriptions & Privacy Contact',
+      paragraphs: [
+        'Deleting your account does not automatically cancel recurring subscriptions billed through Google Play or the Apple App Store. Cancel your store subscription separately to stop future renewals.',
+        `For help with account deletion or privacy rights, contact ${LEGAL_META.privacyEmail} (Website: ${LEGAL_META.website}).`,
       ],
     },
   ],
