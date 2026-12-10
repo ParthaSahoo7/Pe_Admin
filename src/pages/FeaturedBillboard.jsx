@@ -38,6 +38,7 @@ import {
 } from "../store/features/adminApi";
 import MediaPreviewModal from "../components/MediaPreviewModal";
 import ConfirmationModal from "../components/ConfirmationModal";
+import ImageCropperModal from "../components/ImageCropperModal";
 import { toast } from "react-toastify";
 
 const PRESET_BACKGROUNDS = [
@@ -93,6 +94,7 @@ export default function FeaturedBillboard() {
   const [uploadTab, setUploadTab] = useState("upload"); // "upload" | "url" | "presets"
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const [pendingBannerCrop, setPendingBannerCrop] = useState(null);
   const fileInputRef = useRef(null);
 
   // Form State
@@ -179,14 +181,20 @@ export default function FeaturedBillboard() {
     setIsModalOpen(true);
   };
 
-  // Image Upload Logic
-  const handleImageFileSelect = async (file) => {
+  // Image Upload Logic (opens cropper first)
+  const handleImageFileSelect = (file) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       toast.error("Please select a valid image file (PNG, JPG, WEBP, GIF)");
+      if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
+    setPendingBannerCrop(file);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
+  const uploadCroppedBannerFile = async (file) => {
+    if (!file) return;
     setIsUploadingImage(true);
     try {
       // 1. Attempt presigned S3 upload
@@ -219,7 +227,7 @@ export default function FeaturedBillboard() {
       const dataUrl = await readAsDataUrlPromise(file);
       setFormData((prev) => ({ ...prev, imageUrl: dataUrl }));
       toast.success("Backdrop image loaded successfully!");
-    } catch (err) {
+    } catch {
       toast.error("Failed to process backdrop image");
     } finally {
       setIsUploadingImage(false);
@@ -1219,6 +1227,16 @@ export default function FeaturedBillboard() {
         message={`Are you sure you want to delete the hero billboard "${bannerToDelete?.title}"? It will be immediately removed from the consumer home screen.`}
         confirmText="Delete Billboard"
         cancelText="Cancel"
+      />
+
+      <ImageCropperModal
+        isOpen={Boolean(pendingBannerCrop)}
+        file={pendingBannerCrop}
+        profileKey="billboard"
+        sampleTitle={formData.title || "Featured Billboard"}
+        sampleSubtitle={formData.tagline || "Trending Worldwide"}
+        onClose={() => setPendingBannerCrop(null)}
+        onConfirm={uploadCroppedBannerFile}
       />
     </div>
   );

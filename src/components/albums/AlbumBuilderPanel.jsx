@@ -48,6 +48,7 @@ import {
   validateImageFile,
 } from './albumConstants';
 import AlbumTrackUploadForm from './AlbumTrackUploadForm';
+import ImageCropperModal from '../ImageCropperModal';
 
 export default function AlbumBuilderPanel({
   albumId,
@@ -57,6 +58,7 @@ export default function AlbumBuilderPanel({
 }) {
   const dispatch = useDispatch();
   const coverInputRef = useRef(null);
+  const [pendingCoverCrop, setPendingCoverCrop] = useState(null);
 
   const { data, isLoading, error, refetch } = useGetStudioAlbumByIdQuery(albumId, {
     skip: !albumId,
@@ -140,7 +142,7 @@ export default function AlbumBuilderPanel({
     return { hasPremium, allPremium, hasDownloadable, totalSeconds };
   }, [tracks]);
 
-  const handleCoverUpload = async (e) => {
+  const handleCoverUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const err = validateImageFile(file);
@@ -149,7 +151,12 @@ export default function AlbumBuilderPanel({
       if (coverInputRef.current) coverInputRef.current.value = '';
       return;
     }
+    setPendingCoverCrop(file);
+    if (coverInputRef.current) coverInputRef.current.value = '';
+  };
 
+  const uploadCroppedAlbumCover = async (file) => {
+    if (!file) return;
     setCoverUploading(true);
     try {
       const presigned = await getCoverPresignedUrl({
@@ -168,7 +175,6 @@ export default function AlbumBuilderPanel({
       toast.error(uploadErr?.data?.message || uploadErr?.message || 'Cover upload failed');
     } finally {
       setCoverUploading(false);
-      if (coverInputRef.current) coverInputRef.current.value = '';
     }
   };
 
@@ -902,6 +908,16 @@ export default function AlbumBuilderPanel({
         message={`Are you sure you want to delete "${album.title}"? The album will be archived/deleted and its ${tracks.length} track(s) will remain in the music library unlinked.`}
         confirmText={isDeleting ? 'Deleting...' : 'Delete Album'}
         confirmStyle="danger"
+      />
+
+      <ImageCropperModal
+        isOpen={Boolean(pendingCoverCrop)}
+        file={pendingCoverCrop}
+        profileKey="album"
+        sampleTitle={metaForm.title || album.title}
+        sampleSubtitle={selectedArtistObj?.name || metaForm.label || 'Artist'}
+        onClose={() => setPendingCoverCrop(null)}
+        onConfirm={uploadCroppedAlbumCover}
       />
     </div>
   );

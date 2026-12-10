@@ -28,6 +28,7 @@ import { toast } from 'react-toastify';
 import Loader from '../components/Loader';
 import ConfirmationModal from '../components/ConfirmationModal';
 import ReviewModerationPanel from '../components/store/ReviewModerationPanel';
+import ImageCropperModal from '../components/ImageCropperModal';
 import {
   useGetProductsQuery,
   useCreateProductMutation,
@@ -282,6 +283,7 @@ const StoreManagement = () => {
   const singleSlotFileInputRef = useRef(null);
   const [slotIndexToUpload, setSlotIndexToUpload] = useState(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [pendingProductCrop, setPendingProductCrop] = useState(null);
   const [customSizeInput, setCustomSizeInput] = useState('');
 
   // Custom Color State
@@ -535,21 +537,32 @@ const StoreManagement = () => {
       reader.readAsDataURL(file);
     });
 
-  // Uploading 3-5 photos for the ACTIVE color
-  const handleUploadPhotosForActiveColor = async (e) => {
+  // Uploading 3-5 photos for the ACTIVE color (opens cropper batch)
+  const handleUploadPhotosForActiveColor = (e) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
 
     const validFiles = files.filter((f) => f.type.startsWith('image/'));
     if (!validFiles.length) {
       toast.error('Please select valid JPG, PNG, or WebP image files.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
+    setPendingProductCrop({
+      mode: 'batch',
+      files: validFiles,
+      slotIndex: null,
+    });
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const uploadCroppedBatchForActiveColor = async (croppedFiles) => {
+    if (!croppedFiles?.length) return;
     setIsUploadingImage(true);
     let uploadedUrls = [];
 
-    for (const file of validFiles) {
+    for (const file of croppedFiles) {
       try {
         const presignedRes = await getProductImagePresignedUrl({
           filename: file.name,
@@ -595,10 +608,25 @@ const StoreManagement = () => {
   };
 
   // Upload single photo for a specific slot index (0 to 4)
-  const handleUploadSingleSlot = async (e) => {
+  const handleUploadSingleSlot = (e) => {
     const file = e.target.files?.[0];
     if (!file || slotIndexToUpload === null) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please select a valid JPG, PNG, or WebP image.');
+      if (singleSlotFileInputRef.current) singleSlotFileInputRef.current.value = '';
+      return;
+    }
 
+    setPendingProductCrop({
+      mode: 'single',
+      files: [file],
+      slotIndex: slotIndexToUpload,
+    });
+    if (singleSlotFileInputRef.current) singleSlotFileInputRef.current.value = '';
+  };
+
+  const uploadCroppedSingleSlot = async (file, targetSlot) => {
+    if (!file || targetSlot === null || targetSlot === undefined) return;
     setIsUploadingImage(true);
     let finalUrl = '';
 
@@ -627,8 +655,8 @@ const StoreManagement = () => {
     if (finalUrl) {
       setFormData((prev) => {
         const currentList = [...getColorPhotos(activeColorTab)];
-        if (slotIndexToUpload < currentList.length) {
-          currentList[slotIndexToUpload] = finalUrl;
+        if (targetSlot < currentList.length) {
+          currentList[targetSlot] = finalUrl;
         } else {
           currentList.push(finalUrl);
         }
@@ -640,7 +668,7 @@ const StoreManagement = () => {
           },
         };
       });
-      toast.success(`Photo saved for ${activeColorTab} slot ${slotIndexToUpload + 1}!`);
+      toast.success(`Photo saved for ${activeColorTab} slot ${targetSlot + 1}!`);
     }
     setSlotIndexToUpload(null);
   };
@@ -2127,6 +2155,26 @@ const StoreManagement = () => {
       )}
         </>
       )}
+
+      <ImageCropperModal
+        isOpen={Boolean(pendingProductCrop)}
+        files={pendingProductCrop?.files || null}
+        profileKey="store"
+        sampleTitle={formData.name || 'Merchandise Product'}
+        sampleSubtitle={activeColorTab || formData.category || 'Store'}
+        onClose={() => {
+          setPendingProductCrop(null);
+          setSlotIndexToUpload(null);
+        }}
+        onConfirm={(croppedFile) => {
+          if (pendingProductCrop?.mode === 'single') {
+            uploadCroppedSingleSlot(croppedFile, pendingProductCrop.slotIndex);
+          } else {
+            uploadCroppedBatchForActiveColor([croppedFile]);
+          }
+        }}
+        onConfirmBatch={(croppedFiles) => uploadCroppedBatchForActiveColor(croppedFiles)}
+      />
     </div>
   );
 };

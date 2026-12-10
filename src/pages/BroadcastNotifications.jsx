@@ -28,6 +28,7 @@ import {
 import { toast } from 'react-toastify';
 import Loader from '../components/Loader';
 import ConfirmationModal from '../components/ConfirmationModal';
+import ImageCropperModal from '../components/ImageCropperModal';
 import {
   useGetPushStatsQuery,
   useEstimatePushReachMutation,
@@ -193,6 +194,7 @@ const BroadcastNotifications = () => {
   const [previewPlatform, setPreviewPlatform] = useState('android');
   const [previewExpanded, setPreviewExpanded] = useState(true);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [pendingBroadcastCrop, setPendingBroadcastCrop] = useState(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   const {
@@ -322,8 +324,19 @@ const BroadcastNotifications = () => {
     }));
   };
 
-  const handleImageUpload = async (e) => {
+  const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please select a valid image file.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    setPendingBroadcastCrop(file);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const uploadCroppedBroadcastImage = async (file) => {
     if (!file) return;
     setUploadingImage(true);
     try {
@@ -354,7 +367,6 @@ const BroadcastNotifications = () => {
       toast.error('Could not upload image. You can also paste an HTTPS image URL.');
     } finally {
       setUploadingImage(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -1725,6 +1737,16 @@ const BroadcastNotifications = () => {
           </div>
         </div>
       )}
+
+      <ImageCropperModal
+        isOpen={Boolean(pendingBroadcastCrop)}
+        file={pendingBroadcastCrop}
+        profileKey="broadcast"
+        sampleTitle={formData.title || 'New Release Alert'}
+        sampleSubtitle={formData.body || formData.subtitle || 'Tap to listen on Music Collision Radio'}
+        onClose={() => setPendingBroadcastCrop(null)}
+        onConfirm={uploadCroppedBroadcastImage}
+      />
     </div>
   );
 };

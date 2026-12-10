@@ -8,6 +8,7 @@ import {
   useGetAdminArtistsQuery,
 } from '../../store/features/adminApi';
 import { ALBUM_TYPE_OPTIONS, MUSIC_GENRES, validateImageFile } from './albumConstants';
+import ImageCropperModal from '../ImageCropperModal';
 
 export default function AlbumCreateModal({ isOpen, onClose, onCreated }) {
   const { data: artistsData, isLoading: loadingArtists } = useGetAdminArtistsQuery(undefined, {
@@ -18,6 +19,7 @@ export default function AlbumCreateModal({ isOpen, onClose, onCreated }) {
 
   const coverInputRef = useRef(null);
   const [coverUploading, setCoverUploading] = useState(false);
+  const [pendingCoverCrop, setPendingCoverCrop] = useState(null);
   const [form, setForm] = useState({
     title: '',
     albumType: 'album',
@@ -38,7 +40,7 @@ export default function AlbumCreateModal({ isOpen, onClose, onCreated }) {
 
   if (!isOpen) return null;
 
-  const handleCoverUpload = async (e) => {
+  const handleCoverUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const err = validateImageFile(file);
@@ -47,7 +49,12 @@ export default function AlbumCreateModal({ isOpen, onClose, onCreated }) {
       if (coverInputRef.current) coverInputRef.current.value = '';
       return;
     }
+    setPendingCoverCrop(file);
+    if (coverInputRef.current) coverInputRef.current.value = '';
+  };
 
+  const uploadCroppedAlbumCover = async (file) => {
+    if (!file) return;
     setCoverUploading(true);
     try {
       const presigned = await getCoverPresignedUrl({
@@ -66,7 +73,6 @@ export default function AlbumCreateModal({ isOpen, onClose, onCreated }) {
       toast.error(uploadErr?.data?.message || uploadErr?.message || 'Cover upload failed');
     } finally {
       setCoverUploading(false);
-      if (coverInputRef.current) coverInputRef.current.value = '';
     }
   };
 
@@ -385,6 +391,16 @@ export default function AlbumCreateModal({ isOpen, onClose, onCreated }) {
           </div>
         </form>
       </div>
+
+      <ImageCropperModal
+        isOpen={Boolean(pendingCoverCrop)}
+        file={pendingCoverCrop}
+        profileKey="album"
+        sampleTitle={form.title || 'New Album'}
+        sampleSubtitle={form.label || 'Music Collision Radio'}
+        onClose={() => setPendingCoverCrop(null)}
+        onConfirm={uploadCroppedAlbumCover}
+      />
     </div>
   );
 }

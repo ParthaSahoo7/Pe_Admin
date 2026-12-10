@@ -18,6 +18,7 @@ import {
   useInitiateThumbnailUploadMutation,
 } from '../../store/features/mediaApi';
 import { MUSIC_GENRES, validateAudioFile, validateImageFile } from './albumConstants';
+import ImageCropperModal from '../ImageCropperModal';
 
 function cleanTrackTitleFromFilename(filename = '') {
   return filename
@@ -45,6 +46,7 @@ export default function AlbumTrackUploadForm({
   const [audioFile, setAudioFile] = useState(null);
   const [thumbFile, setThumbFile] = useState(null);
   const [thumbPreview, setThumbPreview] = useState('');
+  const [pendingThumbCrop, setPendingThumbCrop] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [phase, setPhase] = useState('');
@@ -101,7 +103,8 @@ export default function AlbumTrackUploadForm({
       if (thumbInputRef.current) thumbInputRef.current.value = '';
       return;
     }
-    setThumbFile(selected);
+    setPendingThumbCrop(selected);
+    if (thumbInputRef.current) thumbInputRef.current.value = '';
   };
 
   const handleUploadSubmit = async (e) => {
@@ -302,12 +305,24 @@ export default function AlbumTrackUploadForm({
               <ImageIcon className="w-5 h-5 text-gray-600" />
             )}
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-white truncate">
               {thumbFile ? 'Track Cover Selected' : 'Individual Track Cover (Optional)'}
             </p>
             <p className="text-[11px] text-gray-400">Click to upload separate song artwork</p>
           </div>
+          {thumbFile && !uploading && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setPendingThumbCrop(thumbFile);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-[11px] font-semibold text-gray-200 shrink-0"
+            >
+              Crop
+            </button>
+          )}
           <input
             ref={thumbInputRef}
             type="file"
@@ -449,6 +464,16 @@ export default function AlbumTrackUploadForm({
           <span>{uploading ? 'Uploading Track...' : 'Upload & Attach Track'}</span>
         </button>
       </div>
+
+      <ImageCropperModal
+        isOpen={Boolean(pendingThumbCrop)}
+        file={pendingThumbCrop}
+        profileKey="album"
+        sampleTitle={trackForm.title || 'Album Track'}
+        sampleSubtitle={artistName || album?.title || 'Artist'}
+        onClose={() => setPendingThumbCrop(null)}
+        onConfirm={(croppedFile) => setThumbFile(croppedFile)}
+      />
     </form>
   );
 }
