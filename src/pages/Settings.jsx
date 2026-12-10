@@ -1040,6 +1040,7 @@ const Settings = () => {
                       { key: 'websiteUrl', label: 'Official Website URL', placeholder: 'https://www.yourdomain.com' },
                       { key: 'termsUrl', label: 'Hosted Terms URL (Optional)', placeholder: 'https://...' },
                       { key: 'privacyUrl', label: 'Hosted Privacy URL (Optional)', placeholder: 'https://...' },
+                      { key: 'deleteAccountUrl', label: 'Hosted Delete Account URL (Optional)', placeholder: 'https://.../delete-account' },
                     ].map((field) => (
                       <FieldGroup key={field.key} label={field.label}>
                         <input
