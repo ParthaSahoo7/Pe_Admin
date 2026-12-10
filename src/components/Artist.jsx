@@ -31,6 +31,7 @@ import {
 import defaultArtistImg from "../assets/artist.jpg";
 import Loader from "./Loader";
 import ConfirmationModal from "./ConfirmationModal";
+import ImageCropperModal from "./ImageCropperModal";
 import { toast } from "react-toastify";
 import {
   useGetAdminArtistsQuery,
@@ -141,9 +142,10 @@ function ArtistsList() {
   const [getAvatarPresignedUrl] = useGetArtistAvatarPresignedUrlMutation();
 
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [pendingAvatarCrop, setPendingAvatarCrop] = useState(null);
   const avatarFileInputRef = useRef(null);
 
-  const handleAvatarFileUpload = async (e) => {
+  const handleAvatarFileUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -159,6 +161,12 @@ function ArtistsList() {
       return;
     }
 
+    setPendingAvatarCrop(file);
+    if (avatarFileInputRef.current) avatarFileInputRef.current.value = "";
+  };
+
+  const uploadCroppedAvatarFile = async (file) => {
+    if (!file) return;
     setIsUploadingAvatar(true);
     try {
       const presignedRes = await getAvatarPresignedUrl({
@@ -187,7 +195,6 @@ function ArtistsList() {
       reader.readAsDataURL(file);
     } finally {
       setIsUploadingAvatar(false);
-      if (avatarFileInputRef.current) avatarFileInputRef.current.value = "";
     }
   };
 
@@ -1124,6 +1131,16 @@ function ArtistsList() {
         cancelText="Cancel"
         variant="danger"
         isLoading={isDeleting}
+      />
+
+      <ImageCropperModal
+        isOpen={Boolean(pendingAvatarCrop)}
+        file={pendingAvatarCrop}
+        profileKey="artist"
+        sampleTitle={formData.name || "Artist Name"}
+        sampleSubtitle={formData.genres?.join(", ") || "Independent Artist"}
+        onClose={() => setPendingAvatarCrop(null)}
+        onConfirm={uploadCroppedAvatarFile}
       />
     </div>
   );

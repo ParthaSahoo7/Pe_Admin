@@ -34,6 +34,7 @@ import {
 } from "../store/features/adminApi";
 import MediaPreviewModal from "./MediaPreviewModal";
 import ConfirmationModal from "./ConfirmationModal";
+import ImageCropperModal from "./ImageCropperModal";
 
 const GENRE_OPTIONS = [
   { value: "go-go", label: "Collision Go-Go" },
@@ -66,6 +67,7 @@ const EMPTY_FORM = {
 export default function Radio() {
   const coverInputRef = useRef(null);
   const audioRef = useRef(null);
+  const [pendingCoverCrop, setPendingCoverCrop] = useState(null);
 
   const {
     data: dbStations = [],
@@ -298,8 +300,19 @@ export default function Radio() {
     setModalMode("edit");
   };
 
-  const handleCoverUpload = async (e) => {
+  const handleCoverUpload = (e) => {
     const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select a valid image file.");
+      if (coverInputRef.current) coverInputRef.current.value = "";
+      return;
+    }
+    setPendingCoverCrop(file);
+    if (coverInputRef.current) coverInputRef.current.value = "";
+  };
+
+  const uploadCroppedRadioCover = async (file) => {
     if (!file) return;
     setUploadingCover(true);
     try {
@@ -320,7 +333,6 @@ export default function Radio() {
       toast.error("Failed to upload station cover artwork.");
     } finally {
       setUploadingCover(false);
-      if (coverInputRef.current) coverInputRef.current.value = "";
     }
   };
 
@@ -1024,6 +1036,17 @@ export default function Radio() {
         confirmText="Yes, Delete Station"
         cancelText="Cancel"
         variant="danger"
+      />
+
+      <ImageCropperModal
+        isOpen={Boolean(pendingCoverCrop)}
+        file={pendingCoverCrop}
+        profileKey="radio"
+        sampleTitle={formState.name || "Radio Station"}
+        sampleSubtitle={formState.tagline || formState.frequency}
+        accentColor={formState.color || "#FF725E"}
+        onClose={() => setPendingCoverCrop(null)}
+        onConfirm={uploadCroppedRadioCover}
       />
     </div>
   );

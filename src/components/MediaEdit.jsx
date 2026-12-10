@@ -14,6 +14,8 @@ import MusicPlayer from "./MusicPlayer";
 import { toast } from "react-toastify";
 import Loader from "./Loader";
 import LyricsEditor from "./LyricsEditor";
+import ImageCropperModal from "./ImageCropperModal";
+import { getMediaCropProfileKey } from "../utils/imageCropProfiles";
 
 const formatThumbnailUrl = (url) => {
   if (!url) return "";
@@ -49,6 +51,7 @@ export default function MediaEdit({ mediaId, onTabChange, onSubmit }) {
   const [currentTag, setCurrentTag] = useState("");
   const [thumbnailFile, setThumbnailFile] = useState(null);
   const [thumbnailPreview, setThumbnailPreview] = useState("/flower-image.png");
+  const [pendingThumbnailCrop, setPendingThumbnailCrop] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -185,8 +188,8 @@ export default function MediaEdit({ mediaId, onTabChange, onSubmit }) {
     const file = e.target.files[0];
     if (file && ["image/jpeg", "image/png", "image/gif", "image/webp"].includes(file.type)) {
       if (file.size <= 10 * 1024 * 1024) {
-        setThumbnailFile(file);
-        setThumbnailPreview(URL.createObjectURL(file));
+        setPendingThumbnailCrop(file);
+        if (fileInputRef.current) fileInputRef.current.value = "";
       } else {
         toast.error("Thumbnail must be less than 10MB.");
         if (fileInputRef.current) fileInputRef.current.value = "";
@@ -355,6 +358,15 @@ export default function MediaEdit({ mediaId, onTabChange, onSubmit }) {
               >
                 Choose File
               </button>
+              {thumbnailFile && (
+                <button
+                  type="button"
+                  onClick={() => setPendingThumbnailCrop(thumbnailFile)}
+                  className="bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+                >
+                  Crop
+                </button>
+              )}
               {thumbnailFile && (
                 <button
                   onClick={clearThumbnail}
@@ -620,6 +632,18 @@ export default function MediaEdit({ mediaId, onTabChange, onSubmit }) {
           </div>
         </div>
       </div>
+      <ImageCropperModal
+        isOpen={Boolean(pendingThumbnailCrop)}
+        file={pendingThumbnailCrop}
+        profileKey={getMediaCropProfileKey(formData.type)}
+        sampleTitle={formData.title}
+        sampleSubtitle={media?.artistName || media?.artist?.name || "Artist"}
+        onClose={() => setPendingThumbnailCrop(null)}
+        onConfirm={(croppedFile) => {
+          setThumbnailFile(croppedFile);
+          setThumbnailPreview(URL.createObjectURL(croppedFile));
+        }}
+      />
     </div>
   );
 }

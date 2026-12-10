@@ -14,6 +14,8 @@ import Draft from "./Draft";
 import MediaEdit from "./MediaEdit";
 import Archive from "./Archive";
 import LyricsEditor from "./LyricsEditor";
+import ImageCropperModal from "./ImageCropperModal";
+import { getMediaCropProfileKey } from "../utils/imageCropProfiles";
 import {
   UploadCloud,
   Image as ImageIcon,
@@ -80,6 +82,14 @@ const GENRES_BY_TYPE = {
   ],
 };
 
+const MAX_MEDIA_FILE_BYTES = 5 * 1024 * 1024 * 1024; // 5GB
+
+const getMultipartChunkSize = (fileSize = 0) => {
+  if (fileSize >= 1024 * 1024 * 1024) return 16 * 1024 * 1024; // 16MB chunks for 1GB–5GB
+  if (fileSize >= 250 * 1024 * 1024) return 10 * 1024 * 1024; // 10MB chunks for 250MB–1GB
+  return 5 * 1024 * 1024; // 5MB S3 minimum part size
+};
+
 const formatFileSize = (bytes) => {
   if (!bytes || bytes === 0) return "0 B";
   const k = 1024;
@@ -97,6 +107,7 @@ export default function MediaUpload() {
   const [previewUrl, setPreviewUrl] = useState(null);
   const [thumbnailFile, setThumbnailFile] = useState(null);
   const [thumbnailPreview, setThumbnailPreview] = useState(null);
+  const [pendingThumbnailCrop, setPendingThumbnailCrop] = useState(null);
 
   // Form Metadata
   const [formData, setFormData] = useState({
@@ -335,9 +346,9 @@ export default function MediaUpload() {
       return;
     }
 
-    if (selectedFile.size > 2 * 1024 * 1024 * 1024) {
-      setError("Media file exceeds the 2GB limit.");
-      toast.error("File exceeds 2GB maximum limit.");
+    if (selectedFile.size > MAX_MEDIA_FILE_BYTES) {
+      setError("Media file exceeds the 5GB limit.");
+      toast.error("File exceeds 5GB maximum limit.");
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
@@ -375,7 +386,8 @@ export default function MediaUpload() {
       return;
     }
 
-    setThumbnailFile(selectedFile);
+    setPendingThumbnailCrop(selectedFile);
+    if (thumbnailInputRef.current) thumbnailInputRef.current.value = "";
   };
 
   const clearThumbnail = () => {
@@ -436,7 +448,7 @@ export default function MediaUpload() {
         throw new Error("Unable to obtain uploadId or S3 key from initiate upload response.");
       }
 
-      const chunkSize = 5 * 1024 * 1024; // 5MB chunks
+      const chunkSize = getMultipartChunkSize(file?.size || 0);
       const calculatedParts = Math.ceil((file?.size || 0) / chunkSize);
       const partNumbers = Math.max(1, Number.isFinite(calculatedParts) && calculatedParts > 0 ? calculatedParts : 1);
 
@@ -459,37 +471,53 @@ export default function MediaUpload() {
         throw new Error("Failed to receive presigned upload URLs from server.");
       }
 
-      // Upload parts sequentially
-      const parts = [];
-      for (let i = 0; i < partNumbers; i++) {
-        const start = i * chunkSize;
-        const end = Math.min(start + chunkSize, file.size);
-        const chunk = file.slice(start, end);
+      // Upload parts with bounded concurrency (3 parallel) and ascending PartNumber order
+      const totalBytes = Math.max(1, file.size || 1);
+      const loadedByPart = new Array(partNumbers).fill(0);
+      const parts = new Array(partNumbers);
+      let nextPartIdx = 0;
+      let completedParts = 0;
+      const concurrency = Math.min(3, partNumbers);
 
-        const foundPart = urls.find((u) => u.partNumber === i + 1);
-        if (!foundPart || !foundPart.url) {
-          throw new Error(`Missing presigned URL for part ${i + 1}`);
+      const uploadWorker = async () => {
+        while (true) {
+          const i = nextPartIdx++;
+          if (i >= partNumbers) break;
+
+          const start = i * chunkSize;
+          const end = Math.min(start + chunkSize, file.size);
+          const chunk = file.slice(start, end);
+
+          const foundPart = urls.find((u) => u.partNumber === i + 1);
+          if (!foundPart || !foundPart.url) {
+            throw new Error(`Missing presigned URL for part ${i + 1}`);
+          }
+          const { partNumber, url } = foundPart;
+          setProgressPhase(`Step 1 of 3: Uploading media (${completedParts}/${partNumbers} parts)...`);
+
+          const response = await axios.put(url, chunk, {
+            headers: { "Content-Type": file.type || "application/octet-stream" },
+            onUploadProgress: (progressEvent) => {
+              loadedByPart[i] = Math.min(chunk.size, progressEvent.loaded || 0);
+              const totalLoaded = loadedByPart.reduce((sum, n) => sum + n, 0);
+              const overallPercent = 10 + (totalLoaded / totalBytes) * 65; // 10% - 75%
+              setUploadProgress(Math.min(75, Math.round(overallPercent)));
+            },
+          });
+
+          loadedByPart[i] = chunk.size;
+          completedParts += 1;
+          setProgressPhase(`Step 1 of 3: Uploading media (${completedParts}/${partNumbers} parts)...`);
+
+          const etag = response.headers?.etag || response.headers?.ETag || response.headers?.['etag'];
+          parts[i] = {
+            ETag: etag,
+            PartNumber: partNumber,
+          };
         }
-        const { partNumber, url } = foundPart;
-        setProgressPhase(`Step 1 of 3: Uploading media (${i + 1}/${partNumbers})...`);
+      };
 
-        const response = await axios.put(url, chunk, {
-          headers: { "Content-Type": file.type || "application/octet-stream" },
-          onUploadProgress: (progressEvent) => {
-            const partLoaded = progressEvent.loaded;
-            const partTotal = progressEvent.total || chunk.size;
-            const currentPartProgress = partLoaded / partTotal;
-            const overallChunkPercent = 10 + ((i + currentPartProgress) / partNumbers) * 65; // 10% - 75%
-            setUploadProgress(Math.round(overallChunkPercent));
-          },
-        });
-
-        const etag = response.headers?.etag || response.headers?.ETag || response.headers?.['etag'];
-        parts.push({
-          ETag: etag,
-          PartNumber: partNumber,
-        });
-      }
+      await Promise.all(Array.from({ length: concurrency }, () => uploadWorker()));
 
       setUploadProgress(75);
 
@@ -708,7 +736,7 @@ export default function MediaUpload() {
                 </div>
                 <p className="text-sm font-medium text-white mb-1">Click to select video or audio file</p>
                 <p className="text-xs text-gray-400 text-center">
-                  MP4, MOV, AVI, WEBM, MP3, WAV · Up to 2GB
+                  MP4, MOV, AVI, WEBM, MP3, WAV · Up to 5GB
                 </p>
                 <button
                   type="button"
@@ -837,6 +865,13 @@ export default function MediaUpload() {
                   </div>
                   {!uploading && (
                     <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setPendingThumbnailCrop(thumbnailFile)}
+                        className="text-xs text-purple-200 hover:text-white px-2.5 py-1 rounded bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/40 transition-colors"
+                      >
+                        Crop
+                      </button>
                       <button
                         type="button"
                         onClick={() => thumbnailInputRef.current?.click()}
@@ -1576,6 +1611,15 @@ export default function MediaUpload() {
           </div>
         </div>
       )}
+      <ImageCropperModal
+        isOpen={Boolean(pendingThumbnailCrop)}
+        file={pendingThumbnailCrop}
+        profileKey={getMediaCropProfileKey(formData.type)}
+        sampleTitle={formData.title}
+        sampleSubtitle={formData.name || "Artist"}
+        onClose={() => setPendingThumbnailCrop(null)}
+        onConfirm={(croppedFile) => setThumbnailFile(croppedFile)}
+      />
     </div>
   );
 }

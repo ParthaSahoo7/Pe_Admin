@@ -27,6 +27,7 @@ import Loader from "./Loader";
 import ConfirmationModal from "./ConfirmationModal";
 import MediaPreviewModal from "./MediaPreviewModal";
 import PlaylistCoverMosaic from "./PlaylistCoverMosaic";
+import ImageCropperModal from "./ImageCropperModal";
 import { extractPlaylistCoverImages } from "../utils/playlistCover";
 import { formatClockDuration, formatWatchDuration } from "../utils/formatDuration";
 import { validateImageFile } from "./albums/albumConstants";
@@ -71,6 +72,35 @@ export default function Playlist({ onTabChange }) {
 
   const coverInputRef = useRef(null);
   const [coverUploading, setCoverUploading] = useState(false);
+  const [pendingCoverCrop, setPendingCoverCrop] = useState(null);
+
+  const uploadCroppedPlaylistCover = async (file) => {
+    if (!file) return;
+    setCoverUploading(true);
+    try {
+      const presigned = await getPlaylistCoverPresignedUrl({
+        filename: file.name,
+        contentType: file.type || "image/jpeg",
+      }).unwrap();
+      if (!presigned?.presignedUrl || !presigned?.publicUrl) {
+        throw new Error("Missing upload URL for playlist artwork.");
+      }
+      await axios.put(presigned.presignedUrl, file, {
+        headers: { "Content-Type": file.type || "image/jpeg" },
+      });
+      setPlaylistForm((prev) => ({
+        ...prev,
+        thumbnailUrl: presigned.publicUrl,
+      }));
+      toast.success("Playlist cover uploaded.");
+    } catch (uploadErr) {
+      toast.error(
+        uploadErr?.data?.message || uploadErr?.message || "Cover upload failed"
+      );
+    } finally {
+      setCoverUploading(false);
+    }
+  };
 
   // Detail playlist query
   const { data: activePlaylist, isLoading: isActiveLoading, refetch: refetchActive } = useGetPlaylistByIdQuery(
@@ -786,7 +816,7 @@ export default function Playlist({ onTabChange }) {
                               type="file"
                               accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
                               className="hidden"
-                              onChange={async (e) => {
+                              onChange={(e) => {
                                 const file = e.target.files?.[0];
                                 if (!file) return;
                                 const err = validateImageFile(file);
@@ -795,33 +825,8 @@ export default function Playlist({ onTabChange }) {
                                   if (coverInputRef.current) coverInputRef.current.value = "";
                                   return;
                                 }
-                                setCoverUploading(true);
-                                try {
-                                  const presigned = await getPlaylistCoverPresignedUrl({
-                                    filename: file.name,
-                                    contentType: file.type || "image/jpeg",
-                                  }).unwrap();
-                                  if (!presigned?.presignedUrl || !presigned?.publicUrl) {
-                                    throw new Error("Missing upload URL for playlist artwork.");
-                                  }
-                                  await axios.put(presigned.presignedUrl, file, {
-                                    headers: { "Content-Type": file.type || "image/jpeg" },
-                                  });
-                                  setPlaylistForm((prev) => ({
-                                    ...prev,
-                                    thumbnailUrl: presigned.publicUrl,
-                                  }));
-                                  toast.success("Playlist cover uploaded.");
-                                } catch (uploadErr) {
-                                  toast.error(
-                                    uploadErr?.data?.message ||
-                                      uploadErr?.message ||
-                                      "Cover upload failed"
-                                  );
-                                } finally {
-                                  setCoverUploading(false);
-                                  if (coverInputRef.current) coverInputRef.current.value = "";
-                                }
+                                setPendingCoverCrop(file);
+                                if (coverInputRef.current) coverInputRef.current.value = "";
                               }}
                             />
                             <button
@@ -1041,6 +1046,16 @@ export default function Playlist({ onTabChange }) {
         isOpen={Boolean(previewMediaId)}
         mediaId={previewMediaId}
         onClose={() => setPreviewMediaId(null)}
+      />
+
+      <ImageCropperModal
+        isOpen={Boolean(pendingCoverCrop)}
+        file={pendingCoverCrop}
+        profileKey="playlist"
+        sampleTitle={playlistForm.name || "Editorial Playlist"}
+        sampleSubtitle={playlistForm.description || "Curated Playlist"}
+        onClose={() => setPendingCoverCrop(null)}
+        onConfirm={uploadCroppedPlaylistCover}
       />
     </div>
   );
