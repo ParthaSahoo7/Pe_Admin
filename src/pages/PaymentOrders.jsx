@@ -23,6 +23,7 @@ import {
   Sliders,
   Download,
   Printer,
+  Receipt,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { BASE_URL } from '../constant';
@@ -298,16 +299,33 @@ const PaymentOrders = () => {
       )
       .join('');
     const addr = order.addressSnapshot || {};
+    const billAddr =
+      order.billingSameAsShipping === false && order.billingAddressSnapshot?.street
+        ? order.billingAddressSnapshot
+        : null;
     win.document.write(`<!doctype html><html><head><title>Packing Slip #${esc(order._id.slice(-8).toUpperCase())}</title></head>
       <body style="font-family:system-ui,sans-serif;padding:32px;color:#111">
         <h1 style="margin:0 0 4px">Music Collision Radio — Packing Slip</h1>
         <p style="margin:0 0 20px;color:#555">Order #${esc(order._id.slice(-8).toUpperCase())} · Placed ${esc(new Date(order.createdAt).toLocaleString())}</p>
-        <div style="border:1px solid #ddd;padding:14px;border-radius:8px;margin-bottom:20px">
-          <strong>Ship To:</strong><br/>
-          ${esc(addr.name || order.user?.username || 'Customer')}<br/>
-          ${esc(addr.street || '')}${addr.street2 ? `, ${esc(addr.street2)}` : ''}<br/>
-          ${esc(addr.city || '')}, ${esc(addr.state || '')} ${esc(addr.postalCode || '')} · ${esc(addr.country || 'USA')}<br/>
-          ${addr.phoneNumber ? `Phone: ${esc(addr.phoneNumber)}` : ''}
+        <div style="display:flex;gap:16px;margin-bottom:20px">
+          <div style="flex:1;border:1px solid #ddd;padding:14px;border-radius:8px">
+            <strong>Ship To:</strong><br/>
+            ${esc(addr.name || order.user?.username || 'Customer')}<br/>
+            ${esc(addr.street || '')}${addr.street2 ? `, ${esc(addr.street2)}` : ''}<br/>
+            ${esc(addr.city || '')}, ${esc(addr.state || '')} ${esc(addr.postalCode || '')} · ${esc(addr.country || 'USA')}<br/>
+            ${addr.phoneNumber ? `Phone: ${esc(addr.phoneNumber)}` : ''}
+          </div>
+          <div style="flex:1;border:1px solid #ddd;padding:14px;border-radius:8px">
+            <strong>Bill To:</strong><br/>
+            ${
+              billAddr
+                ? `${esc(billAddr.name || addr.name || 'Customer')}<br/>
+                   ${esc(billAddr.street || '')}${billAddr.street2 ? `, ${esc(billAddr.street2)}` : ''}<br/>
+                   ${esc(billAddr.city || '')}, ${esc(billAddr.state || '')} ${esc(billAddr.postalCode || '')} · ${esc(billAddr.country || 'USA')}<br/>
+                   ${billAddr.phoneNumber ? `Phone: ${esc(billAddr.phoneNumber)}` : ''}`
+                : 'Same as shipping address'
+            }
+          </div>
         </div>
         <table style="width:100%;border-collapse:collapse;margin-bottom:20px">
           <thead><tr style="background:#f5f5f5;text-align:left">
@@ -774,6 +792,52 @@ const PaymentOrders = () => {
                     <p className="text-xs text-gray-500 italic">No address snapshot attached.</p>
                   )}
                 </div>
+              </div>
+
+              {/* Billing Address */}
+              <div className="p-4 rounded-xl bg-gray-900/60 border border-gray-800/80 min-w-0">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2 text-amber-400 font-semibold text-xs uppercase tracking-wider">
+                    <Receipt className="w-4 h-4 shrink-0" />
+                    <span>Billing Address</span>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                      selectedOrderDetails.billingSameAsShipping === false
+                        ? 'bg-[#FF725E]/15 text-[#FF725E] border border-[#FF725E]/30'
+                        : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                    }`}
+                  >
+                    {selectedOrderDetails.billingSameAsShipping === false
+                      ? 'Separate Billing Address'
+                      : 'Same as Shipping'}
+                  </span>
+                </div>
+                {(() => {
+                  const billing =
+                    selectedOrderDetails.billingSameAsShipping === false &&
+                    selectedOrderDetails.billingAddressSnapshot?.street
+                      ? selectedOrderDetails.billingAddressSnapshot
+                      : selectedOrderDetails.billingAddressSnapshot ||
+                        selectedOrderDetails.addressSnapshot;
+                  if (!billing) {
+                    return <p className="text-xs text-gray-500 italic">No billing address attached.</p>;
+                  }
+                  return (
+                    <div className="text-xs text-gray-300 space-y-0.5 break-words">
+                      {billing.name && <p className="font-semibold text-white">{billing.name}</p>}
+                      <p className="font-medium text-gray-200">{billing.street}</p>
+                      {billing.street2 && <p>{billing.street2}</p>}
+                      <p>
+                        {billing.city}, {billing.state} {billing.postalCode}
+                      </p>
+                      <p className="text-gray-400">{billing.country || 'USA'}</p>
+                      {billing.phoneNumber && (
+                        <p className="text-gray-400">Phone: {billing.phoneNumber}</p>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Line Items */}
