@@ -1699,6 +1699,12 @@ const BroadcastNotifications = () => {
                                   >
                                     {row.status === 'receipt' ? 'ticket OK' : row.status}
                                   </span>
+                                  {(row.lastErrorCode || row.lastError) && (
+                                    <p className="text-[11px] text-red-400 mt-1 max-w-[220px] break-words">
+                                      {row.lastErrorCode ? `${row.lastErrorCode}: ` : ''}
+                                      {row.lastError || ''}
+                                    </p>
+                                  )}
                                 </td>
                                 <td className="px-3 py-2 text-[11px]">
                                   {row.openedAt ? (
