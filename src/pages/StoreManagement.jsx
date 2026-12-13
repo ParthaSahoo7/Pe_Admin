@@ -152,90 +152,22 @@ const PRESET_COLOR_TILES = [
   { name: 'Olive Green', hex: '#3F4A3C', border: '#53624F', text: '#FFFFFF', dark: true },
 ];
 
-const PRESET_PHOTO_LIBRARY = {
-  Black: [
-    'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1509967419530-da38b4704bc6?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1578768079052-aa76e520028b?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80',
-  ],
-  White: [
-    'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1581655353564-df123a1eb820?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=800&q=80',
-  ],
-  'Heather Grey': [
-    'https://images.unsplash.com/photo-1578768079052-aa76e520028b?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80',
-  ],
-  Charcoal: [
-    'https://images.unsplash.com/photo-1509967419530-da38b4704bc6?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1578768079052-aa76e520028b?auto=format&fit=crop&w=800&q=80',
-  ],
-  'Navy Blue': [
-    'https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1618354691373-d851c5c3a990?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80',
-  ],
-  'Royal Blue': [
-    'https://images.unsplash.com/photo-1576566588028-4147f3842f27?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1618354691373-d851c5c3a990?auto=format&fit=crop&w=800&q=80',
-  ],
-  'Crimson Red': [
-    'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80',
-  ],
-  'Forest Green': [
-    'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1578768079052-aa76e520028b?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80',
-  ],
-  'Sand / Beige': [
-    'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80',
-  ],
-  'Sunset Orange': [
-    'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1509967419530-da38b4704bc6?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80',
-  ],
-  'Royal Purple': [
-    'https://images.unsplash.com/photo-1576566588028-4147f3842f27?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80',
-  ],
-  'Olive Green': [
-    'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1578768079052-aa76e520028b?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1509967419530-da38b4704bc6?auto=format&fit=crop&w=800&q=80',
-  ],
-};
-
-const getDemoPhotosForColor = (colorName) => {
-  if (!colorName) return PRESET_PHOTO_LIBRARY['Black'];
-  const lower = colorName.toLowerCase().trim();
-  for (const [key, photos] of Object.entries(PRESET_PHOTO_LIBRARY)) {
-    if (lower === key.toLowerCase() || lower.includes(key.toLowerCase()) || key.toLowerCase().includes(lower)) {
-      return photos;
-    }
-  }
-  if (lower.includes('black') || lower.includes('dark') || lower.includes('carbon')) return PRESET_PHOTO_LIBRARY['Black'];
-  if (lower.includes('white') || lower.includes('cream') || lower.includes('silver')) return PRESET_PHOTO_LIBRARY['White'];
-  if (lower.includes('grey') || lower.includes('gray') || lower.includes('charcoal')) return PRESET_PHOTO_LIBRARY['Heather Grey'];
-  if (lower.includes('blue') || lower.includes('navy') || lower.includes('cyan')) return PRESET_PHOTO_LIBRARY['Navy Blue'];
-  if (lower.includes('red') || lower.includes('crimson') || lower.includes('maroon')) return PRESET_PHOTO_LIBRARY['Crimson Red'];
-  if (lower.includes('green') || lower.includes('pine') || lower.includes('olive')) return PRESET_PHOTO_LIBRARY['Forest Green'];
-  if (lower.includes('purple') || lower.includes('lavender')) return PRESET_PHOTO_LIBRARY['Royal Purple'];
-  if (lower.includes('orange') || lower.includes('gold')) return PRESET_PHOTO_LIBRARY['Sunset Orange'];
-  if (lower.includes('tan') || lower.includes('sand') || lower.includes('beige')) return PRESET_PHOTO_LIBRARY['Sand / Beige'];
-  return PRESET_PHOTO_LIBRARY['Black'];
-};
+const createEmptyProductForm = () => ({
+  name: '',
+  description: '',
+  price: '',
+  compareAtPrice: '',
+  stock: '',
+  category: 'Apparel',
+  artist: '',
+  sizeGuide: '',
+  sizes: [],
+  colors: [],
+  colorImages: {},
+  images: [],
+  isFeatured: false,
+  isActive: true,
+});
 
 const STANDARD_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', 'One Size'];
 
@@ -292,85 +224,34 @@ const StoreManagement = () => {
   const [customImageUrlInput, setCustomImageUrlInput] = useState('');
 
   // Active color tab for uploading & managing its 3-5 photos
-  const [activeColorTab, setActiveColorTab] = useState('Black');
+  const [activeColorTab, setActiveColorTab] = useState('');
   const [activePreviewPhotoIdx, setActivePreviewPhotoIdx] = useState(0);
 
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    price: 29.99,
-    compareAtPrice: '',
-    stock: 50,
-    category: 'Apparel',
-    artist: '',
-    sizeGuide: 'Unisex standard fit. Size up for relaxed oversized look.',
-    sizes: ['S', 'M', 'L', 'XL'],
-    colors: ['Black', 'Heather Grey'],
-    colorImages: {
-      Black: [
-        'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80',
-        'https://images.unsplash.com/photo-1509967419530-da38b4704bc6?auto=format&fit=crop&w=800&q=80',
-        'https://images.unsplash.com/photo-1578768079052-aa76e520028b?auto=format&fit=crop&w=800&q=80',
-      ],
-      'Heather Grey': [
-        'https://images.unsplash.com/photo-1578768079052-aa76e520028b?auto=format&fit=crop&w=800&q=80',
-        'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80',
-        'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80',
-      ],
-    },
-    images: ['https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80'],
-    isFeatured: false,
-    isActive: true,
-  });
+  const [formData, setFormData] = useState(createEmptyProductForm);
 
-  // Safe color photos lookup (case-insensitive and trimmed)
-  const getColorPhotos = (colorName) => {
-    if (!colorName || !formData.colorImages) return [];
-    if (Array.isArray(formData.colorImages[colorName])) {
-      return formData.colorImages[colorName];
+  // Safe color photos lookup (case-insensitive and trimmed; falls back to general images when no colorway is active)
+  const getColorPhotos = (colorName, state = formData) => {
+    if (!colorName) return Array.isArray(state.images) ? state.images : [];
+    if (!state.colorImages) return [];
+    if (Array.isArray(state.colorImages[colorName])) {
+      return state.colorImages[colorName];
     }
     const target = colorName.trim().toLowerCase();
-    const matchedKey = Object.keys(formData.colorImages).find(
+    const matchedKey = Object.keys(state.colorImages).find(
       (k) => k.trim().toLowerCase() === target
     );
-    if (matchedKey && Array.isArray(formData.colorImages[matchedKey])) {
-      return formData.colorImages[matchedKey];
+    if (matchedKey && Array.isArray(state.colorImages[matchedKey])) {
+      return state.colorImages[matchedKey];
     }
     return [];
   };
 
   const handleOpenCreate = () => {
-    setFormData({
-      name: '',
-      description: '',
-      price: 29.99,
-      compareAtPrice: '',
-      stock: 50,
-      category: 'Apparel',
-      artist: '',
-      sizeGuide: 'Unisex standard fit. Size up for relaxed oversized look.',
-      sizes: ['S', 'M', 'L', 'XL'],
-      colors: ['Black', 'Heather Grey'],
-      colorImages: {
-        Black: [
-          'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80',
-          'https://images.unsplash.com/photo-1509967419530-da38b4704bc6?auto=format&fit=crop&w=800&q=80',
-          'https://images.unsplash.com/photo-1578768079052-aa76e520028b?auto=format&fit=crop&w=800&q=80',
-        ],
-        'Heather Grey': [
-          'https://images.unsplash.com/photo-1578768079052-aa76e520028b?auto=format&fit=crop&w=800&q=80',
-          'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80',
-          'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80',
-        ],
-      },
-      images: ['https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80'],
-      isFeatured: false,
-      isActive: true,
-    });
+    setFormData(createEmptyProductForm());
     setCustomSizeInput('');
     setCustomColorName('');
     setCustomImageUrlInput('');
-    setActiveColorTab('Black');
+    setActiveColorTab('');
     setActivePreviewPhotoIdx(0);
     setSelectedProduct(null);
     setViewMode('create');
@@ -379,10 +260,9 @@ const StoreManagement = () => {
 
   const handleOpenEdit = (prod) => {
     setSelectedProduct(prod);
-    const initialColors =
-      Array.isArray(prod.colors) && prod.colors.length > 0
-        ? prod.colors.map((c) => String(c).trim()).filter(Boolean)
-        : ['Black'];
+    const initialColors = Array.isArray(prod.colors)
+      ? prod.colors.map((c) => String(c).trim()).filter(Boolean)
+      : [];
 
     // Normalize colorImages into { [color]: string[] }
     const normalizedColorImages = {};
@@ -396,26 +276,27 @@ const StoreManagement = () => {
       }
     }
 
-    const prodImages =
-      Array.isArray(prod.images) && prod.images.length > 0
-        ? prod.images
-        : ['https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80'];
+    const prodImages = Array.isArray(prod.images) ? prod.images : [];
 
-    // If first active color has no photos, attach prod.images
-    if (initialColors[0] && (!normalizedColorImages[initialColors[0]] || normalizedColorImages[initialColors[0]].length === 0)) {
+    // If first active color has no photos yet, attach prod.images
+    if (
+      initialColors[0] &&
+      prodImages.length > 0 &&
+      (!normalizedColorImages[initialColors[0]] || normalizedColorImages[initialColors[0]].length === 0)
+    ) {
       normalizedColorImages[initialColors[0]] = [...prodImages];
     }
 
     setFormData({
       name: prod.name || '',
       description: prod.description || '',
-      price: prod.price ?? 29.99,
+      price: prod.price ?? '',
       compareAtPrice: prod.compareAtPrice || '',
-      stock: prod.stock ?? 0,
+      stock: prod.stock ?? '',
       category: prod.category || 'Apparel',
       artist: prod.artist?._id || (typeof prod.artist === 'string' ? prod.artist : ''),
       sizeGuide: prod.sizeGuide || '',
-      sizes: Array.isArray(prod.sizes) && prod.sizes.length > 0 ? [...prod.sizes] : ['S', 'M', 'L', 'XL'],
+      sizes: Array.isArray(prod.sizes) ? [...prod.sizes] : [],
       colors: initialColors,
       colorImages: normalizedColorImages,
       images: prodImages,
@@ -425,7 +306,7 @@ const StoreManagement = () => {
     setCustomSizeInput('');
     setCustomColorName('');
     setCustomImageUrlInput('');
-    setActiveColorTab(initialColors[0] || 'Black');
+    setActiveColorTab(initialColors[0] || '');
     setActivePreviewPhotoIdx(0);
     setViewMode('edit');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -473,24 +354,20 @@ const StoreManagement = () => {
       }
       const nextColors = [...prev.colors, trimmed];
       const nextColorImages = { ...prev.colorImages };
-      if (!nextColorImages[trimmed] || nextColorImages[trimmed].length === 0) {
-        nextColorImages[trimmed] = getDemoPhotosForColor(trimmed) || [];
+      if (!nextColorImages[trimmed]) {
+        nextColorImages[trimmed] = [];
       }
       setActiveColorTab(trimmed);
       setActivePreviewPhotoIdx(0);
       return { ...prev, colors: nextColors, colorImages: nextColorImages };
     });
-    toast.success(`Colorway "${trimmed}" activated! You can now manage its photos.`);
+    toast.success(`Colorway "${trimmed}" activated! You can now upload its photos.`);
   };
 
   // Remove a colorway
   const removeColorway = (colorName) => {
     const trimmed = colorName.trim();
     setFormData((prev) => {
-      if (prev.colors.length <= 1) {
-        toast.warning('Product must have at least one active colorway.');
-        return prev;
-      }
       const nextColors = prev.colors.filter(
         (c) => c.trim().toLowerCase() !== trimmed.toLowerCase()
       );
@@ -504,7 +381,7 @@ const StoreManagement = () => {
       }
 
       if (activeColorTab.trim().toLowerCase() === trimmed.toLowerCase()) {
-        setActiveColorTab(nextColors[0]);
+        setActiveColorTab(nextColors[0] || '');
         setActivePreviewPhotoIdx(0);
       }
       return { ...prev, colors: nextColors, colorImages: nextColorImages };
@@ -593,17 +470,22 @@ const StoreManagement = () => {
     setIsUploadingImage(false);
     if (uploadedUrls.length > 0) {
       setFormData((prev) => {
-        const currentPhotos = getColorPhotos(activeColorTab);
-        const updatedColorPhotos = [...currentPhotos, ...uploadedUrls];
+        const currentPhotos = getColorPhotos(activeColorTab, prev);
+        const updatedPhotos = [...currentPhotos, ...uploadedUrls];
+        if (!activeColorTab) {
+          return { ...prev, images: updatedPhotos };
+        }
         return {
           ...prev,
           colorImages: {
             ...prev.colorImages,
-            [activeColorTab]: updatedColorPhotos,
+            [activeColorTab]: updatedPhotos,
           },
         };
       });
-      toast.success(`${uploadedUrls.length} photo(s) added to ${activeColorTab}!`);
+      toast.success(
+        `${uploadedUrls.length} photo(s) added${activeColorTab ? ` to ${activeColorTab}` : ''}!`
+      );
     }
   };
 
@@ -654,11 +536,14 @@ const StoreManagement = () => {
 
     if (finalUrl) {
       setFormData((prev) => {
-        const currentList = [...getColorPhotos(activeColorTab)];
+        const currentList = [...getColorPhotos(activeColorTab, prev)];
         if (targetSlot < currentList.length) {
           currentList[targetSlot] = finalUrl;
         } else {
           currentList.push(finalUrl);
+        }
+        if (!activeColorTab) {
+          return { ...prev, images: currentList };
         }
         return {
           ...prev,
@@ -668,7 +553,9 @@ const StoreManagement = () => {
           },
         };
       });
-      toast.success(`Photo saved for ${activeColorTab} slot ${targetSlot + 1}!`);
+      toast.success(
+        `Photo saved${activeColorTab ? ` for ${activeColorTab}` : ''} slot ${targetSlot + 1}!`
+      );
     }
     setSlotIndexToUpload(null);
   };
@@ -679,10 +566,13 @@ const StoreManagement = () => {
     const url = customImageUrlInput.trim();
     if (!url) return;
     setFormData((prev) => {
-      const currentList = getColorPhotos(activeColorTab);
+      const currentList = getColorPhotos(activeColorTab, prev);
       if (currentList.includes(url)) {
         toast.info('This photo URL is already added.');
         return prev;
+      }
+      if (!activeColorTab) {
+        return { ...prev, images: [...currentList, url] };
       }
       return {
         ...prev,
@@ -693,14 +583,17 @@ const StoreManagement = () => {
       };
     });
     setCustomImageUrlInput('');
-    toast.success(`Photo added for ${activeColorTab}.`);
+    toast.success(`Photo added${activeColorTab ? ` for ${activeColorTab}` : ''}.`);
   };
 
   // Delete a photo from the active color's gallery
   const handleRemovePhotoFromActiveColor = (photoIdx) => {
     setFormData((prev) => {
-      const currentList = getColorPhotos(activeColorTab);
+      const currentList = getColorPhotos(activeColorTab, prev);
       const updatedList = currentList.filter((_, i) => i !== photoIdx);
+      if (!activeColorTab) {
+        return { ...prev, images: updatedList };
+      }
       return {
         ...prev,
         colorImages: {
@@ -718,9 +611,12 @@ const StoreManagement = () => {
   const handleSetPrimaryForActiveColor = (photoIdx) => {
     if (photoIdx === 0) return;
     setFormData((prev) => {
-      const currentList = [...getColorPhotos(activeColorTab)];
+      const currentList = [...getColorPhotos(activeColorTab, prev)];
       const [chosen] = currentList.splice(photoIdx, 1);
       currentList.unshift(chosen);
+      if (!activeColorTab) {
+        return { ...prev, images: currentList };
+      }
       return {
         ...prev,
         colorImages: {
@@ -730,27 +626,23 @@ const StoreManagement = () => {
       };
     });
     setActivePreviewPhotoIdx(0);
-    toast.info(`Cover photo for ${activeColorTab} updated.`);
-  };
-
-  // Load preset 3-4 photos for active colorway
-  const handleLoadPresetsForActiveColor = () => {
-    const presetPhotos = getDemoPhotosForColor(activeColorTab);
-    setFormData((prev) => ({
-      ...prev,
-      colorImages: {
-        ...prev.colorImages,
-        [activeColorTab]: [...presetPhotos],
-      },
-    }));
-    setActivePreviewPhotoIdx(0);
-    toast.success(`Loaded 3–4 high-resolution demo photos for ${activeColorTab}!`);
+    toast.info(`Cover photo${activeColorTab ? ` for ${activeColorTab}` : ''} updated.`);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name.trim() || !formData.description.trim()) {
       toast.error('Product title and description are required.');
+      return;
+    }
+    const parsedPrice = Number(formData.price);
+    if (formData.price === '' || !Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      toast.error('Please enter a valid retail price.');
+      return;
+    }
+    const parsedStock = parseInt(formData.stock, 10);
+    if (formData.stock === '' || !Number.isFinite(parsedStock) || parsedStock < 0) {
+      toast.error('Please enter a valid units in stock count.');
       return;
     }
 
@@ -897,10 +789,11 @@ const StoreManagement = () => {
   }));
 
   // -------------------------------------------------------------
-  // FULL PAGE PRODUCT EDITOR VIEW (ADD / EDIT PRODUCT)
+  // FULL PAGE PRODUCT EDITOR VIEW (ADD / EDIT PRODUCT) & LIST VIEW
   // -------------------------------------------------------------
-  if (viewMode === 'create' || viewMode === 'edit') {
-    return (
+  return (
+    <>
+      {viewMode === 'create' || viewMode === 'edit' ? (
       <div className="min-h-screen bg-[#070A0F] text-white p-4 sm:p-6 lg:p-8">
         {/* Top Sticky Header */}
         <div className="sticky top-0 z-40 bg-[#070A0F]/95 backdrop-blur-md pb-4 pt-2 border-b border-gray-800/80 mb-8">
@@ -1077,8 +970,9 @@ const StoreManagement = () => {
                         step="0.01"
                         min="0"
                         required
+                        placeholder="0.00"
                         value={formData.price}
-                        onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
+                        onChange={(e) => setFormData({ ...formData, price: e.target.value })}
                         className="w-full bg-[#131B2A] border border-gray-800 rounded-xl pl-8 pr-4 py-3 text-white text-sm font-bold focus:outline-none focus:border-[#FF725E]"
                       />
                     </div>
@@ -1117,8 +1011,9 @@ const StoreManagement = () => {
                       type="number"
                       min="0"
                       required
+                      placeholder="0"
                       value={formData.stock}
-                      onChange={(e) => setFormData({ ...formData, stock: parseInt(e.target.value, 10) || 0 })}
+                      onChange={(e) => setFormData({ ...formData, stock: e.target.value })}
                       className="w-full bg-[#131B2A] border border-gray-800 rounded-xl px-4 py-3 text-white text-sm font-bold focus:outline-none focus:border-[#FF725E]"
                     />
                   </div>
@@ -1409,21 +1304,23 @@ const StoreManagement = () => {
                     <Camera className="w-4 h-4 text-[#FF725E]" />
                     <div>
                       <h3 className="text-sm font-bold text-white font-lexend">
-                        3 to 5 Photos for <span className="text-[#FF725E]">{activeColorTab}</span>
+                        {activeColorTab ? (
+                          <>
+                            3 to 5 Photos for <span className="text-[#FF725E]">{activeColorTab}</span>
+                          </>
+                        ) : (
+                          'Product Photos (Up to 5)'
+                        )}
                       </h3>
                       <p className="text-[11px] text-gray-400">
-                        Upload front, back, on-model fit, and detail photos for this colorway
+                        Upload front, back, on-model fit, and detail photos
                       </p>
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleLoadPresetsForActiveColor}
-                    className="text-[11px] text-[#FF725E] hover:underline font-semibold bg-[#FF725E]/10 px-2.5 py-1 rounded-lg border border-[#FF725E]/20"
-                  >
-                    + Load Demo Photos
-                  </button>
+                  <span className="text-[11px] text-gray-500">
+                    {activeColorTab ? `Colorway: ${activeColorTab}` : 'General gallery'}
+                  </span>
                 </div>
 
                 {/* Color Selector Pills to Switch Active Color Tab */}
@@ -1468,7 +1365,7 @@ const StoreManagement = () => {
                 <div className="bg-[#131B2A] p-3 rounded-xl border border-gray-800/80">
                   <div className="flex items-center justify-between text-xs mb-1.5">
                     <span className="font-semibold text-gray-300">
-                      {activeColorTab} Gallery: <b className="text-white">{activeColorPhotos.length}</b> / 5 Photos
+                      {activeColorTab || 'Product'} Gallery: <b className="text-white">{activeColorPhotos.length}</b> / 5 Photos
                     </span>
                     <span
                       className={`font-bold text-[10px] ${
@@ -1604,7 +1501,7 @@ const StoreManagement = () => {
                   <div className="flex gap-2">
                     <input
                       type="url"
-                      placeholder={`Paste image URL for ${activeColorTab}...`}
+                      placeholder={`Paste image URL${activeColorTab ? ` for ${activeColorTab}` : ''}...`}
                       value={customImageUrlInput}
                       onChange={(e) => setCustomImageUrlInput(e.target.value)}
                       onKeyDown={(e) => {
@@ -1638,16 +1535,19 @@ const StoreManagement = () => {
 
                 <div className="w-full max-w-[280px] mx-auto rounded-2xl bg-[#161F30] border border-[#26334D] overflow-hidden shadow-2xl">
                   {/* Hero Image */}
-                  <div className="w-full h-48 bg-gray-900 relative">
-                    <img
-                      src={
-                        mobilePreviewPhotos[activePreviewPhotoIdx] ||
-                        mobilePreviewPhotos[0] ||
-                        'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=400&q=80'
-                      }
-                      alt="Mobile Preview"
-                      className="w-full h-full object-cover transition-all duration-300"
-                    />
+                  <div className="w-full h-48 bg-gray-900 relative flex items-center justify-center">
+                    {mobilePreviewPhotos[activePreviewPhotoIdx] || mobilePreviewPhotos[0] ? (
+                      <img
+                        src={mobilePreviewPhotos[activePreviewPhotoIdx] || mobilePreviewPhotos[0]}
+                        alt="Mobile Preview"
+                        className="w-full h-full object-cover transition-all duration-300"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center gap-1.5 text-gray-500">
+                        <ImageIcon className="w-8 h-8" />
+                        <span className="text-[11px] font-medium">No photo uploaded yet</span>
+                      </div>
+                    )}
                     {discountPercent > 0 && (
                       <div className="absolute top-2 right-2 bg-red-600 px-2 py-0.5 rounded text-[10px] font-bold text-white shadow">
                         SAVE {discountPercent}%
@@ -1695,39 +1595,41 @@ const StoreManagement = () => {
                     </div>
 
                     {/* Coloured Tiles in Mobile View */}
-                    <div className="pt-1">
-                      <span className="text-[10px] text-gray-400 block mb-1">
-                        Color: <b className="text-white">{activeColorTab}</b>
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {formData.colors.map((c) => {
-                          const isCurrent = activeColorTab.trim().toLowerCase() === c.trim().toLowerCase();
-                          const resolved = resolveColorDetails(c);
+                    {formData.colors.length > 0 && (
+                      <div className="pt-1">
+                        <span className="text-[10px] text-gray-400 block mb-1">
+                          Color: <b className="text-white">{activeColorTab}</b>
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {formData.colors.map((c) => {
+                            const isCurrent = activeColorTab.trim().toLowerCase() === c.trim().toLowerCase();
+                            const resolved = resolveColorDetails(c);
 
-                          return (
-                            <button
-                              key={c}
-                              type="button"
-                              onClick={() => {
-                                setActiveColorTab(c);
-                                setActivePreviewPhotoIdx(0);
-                              }}
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1 border transition-colors ${
-                                isCurrent
-                                  ? 'bg-[#FF725E] border-[#FF725E] text-white'
-                                  : 'bg-[#1E293B] border-transparent text-gray-300'
-                              }`}
-                            >
-                              <span
-                                className="w-2.5 h-2.5 rounded-full"
-                                style={{ backgroundColor: resolved.hex }}
-                              />
-                              <span>{c}</span>
-                            </button>
-                          );
-                        })}
+                            return (
+                              <button
+                                key={c}
+                                type="button"
+                                onClick={() => {
+                                  setActiveColorTab(c);
+                                  setActivePreviewPhotoIdx(0);
+                                }}
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1 border transition-colors ${
+                                  isCurrent
+                                    ? 'bg-[#FF725E] border-[#FF725E] text-white'
+                                    : 'bg-[#1E293B] border-transparent text-gray-300'
+                                }`}
+                              >
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full"
+                                  style={{ backgroundColor: resolved.hex }}
+                                />
+                                <span>{c}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {/* Size Pills */}
                     {formData.sizes.length > 0 && (
@@ -1749,13 +1651,7 @@ const StoreManagement = () => {
           </div>
         </form>
       </div>
-    );
-  }
-
-  // -------------------------------------------------------------
-  // PRODUCTS CATALOG LIST VIEW
-  // -------------------------------------------------------------
-  return (
+      ) : (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Top Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -2155,6 +2051,8 @@ const StoreManagement = () => {
       )}
         </>
       )}
+    </div>
+      )}
 
       <ImageCropperModal
         isOpen={Boolean(pendingProductCrop)}
@@ -2175,7 +2073,7 @@ const StoreManagement = () => {
         }}
         onConfirmBatch={(croppedFiles) => uploadCroppedBatchForActiveColor(croppedFiles)}
       />
-    </div>
+    </>
   );
 };
 
