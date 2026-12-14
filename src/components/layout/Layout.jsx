@@ -17,6 +17,7 @@ import { useState, useEffect, useRef } from 'react';
 
 import { Bell, Mail, Terminal, UserCheck, Sparkles, LogOut, Tag, Disc3 } from 'lucide-react';
 import BrandLogo from '../BrandLogo';
+import { disconnectAdminSocket } from '../../realtime/socketClient';
 
 const Layout = () => {
   const location = useLocation();
@@ -39,6 +40,7 @@ const Layout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     localStorage.removeItem('email');
+    disconnectAdminSocket();
     dispatch(logout());
     navigate('/', { replace: true });
   };
