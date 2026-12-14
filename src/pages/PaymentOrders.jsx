@@ -24,6 +24,8 @@ import {
   Download,
   Printer,
   Receipt,
+  FileText,
+  Mail,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { BASE_URL } from '../constant';
@@ -33,6 +35,8 @@ import CourierIntegrationsPanel from '../components/CourierIntegrationsPanel';
 import ShippingTaxSettingsPanel from '../components/ShippingTaxSettingsPanel';
 import {
   useGetOrdersQuery,
+  useLazyGetOrderInvoiceQuery,
+  useSendOrderInvoiceMutation,
   useFulfillOrderMutation,
   useAddOrderTrackingEventMutation,
   useDispatchOrderCourierMutation,
@@ -75,6 +79,8 @@ const PaymentOrders = () => {
   const { data: couriers = [] } = useGetCouriersQuery();
 
   const [fulfillOrder, { isLoading: isFulfilling }] = useFulfillOrderMutation();
+  const [triggerGetInvoice] = useLazyGetOrderInvoiceQuery();
+  const [sendOrderInvoice, { isLoading: isSendingInvoice }] = useSendOrderInvoiceMutation();
   const [dispatchCourier, { isLoading: isDispatching }] = useDispatchOrderCourierMutation();
   const [addTrackingEvent, { isLoading: isAddingEvent }] = useAddOrderTrackingEventMutation();
   const [notifyOrder, { isLoading: isNotifying }] = useNotifyOrderMutation();
@@ -102,6 +108,10 @@ const PaymentOrders = () => {
   const [orderToCancel, setOrderToCancel] = useState(null);
   const [orderToRefund, setOrderToRefund] = useState(null);
   const [selectedOrderDetails, setSelectedOrderDetails] = useState(null);
+  const [invoiceModalData, setInvoiceModalData] = useState(null);
+  const [invoiceOrderRef, setInvoiceOrderRef] = useState(null);
+  const [isLoadingInvoice, setIsLoadingInvoice] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [copiedTracking, setCopiedTracking] = useState(false);
 
   const enabledCouriers = couriers.filter((c) => c.isEnabled);
@@ -339,6 +349,82 @@ const PaymentOrders = () => {
     win.document.close();
   };
 
+  const handleOpenInvoiceModal = async (order) => {
+    if (!order?._id) return;
+    setInvoiceOrderRef(order);
+    setInvoiceModalData(null);
+    setIsLoadingInvoice(true);
+    try {
+      const invoice = await triggerGetInvoice(order._id).unwrap();
+      setInvoiceModalData(invoice);
+    } catch (err) {
+      toast.error(err?.data?.message || err?.message || 'Failed to load invoice');
+      setInvoiceOrderRef(null);
+    } finally {
+      setIsLoadingInvoice(false);
+    }
+  };
+
+  const handleDownloadInvoicePdf = async (order) => {
+    if (!order?._id || isDownloadingPdf) return;
+    setIsDownloadingPdf(true);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(
+        `${BASE_URL.replace(/\/+$/, '')}/admin/orders/${order._id}/invoice?format=pdf`,
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+      );
+      if (!res.ok) throw new Error('Failed to generate invoice PDF');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const fallbackInv = `INV-${String(order._id).slice(-8).toUpperCase()}`;
+      a.download = `${invoiceModalData?.invoiceNumber || order.invoiceNumber || fallbackInv}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success('Invoice PDF downloaded.');
+    } catch (err) {
+      toast.error(err?.message || 'Could not download PDF');
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  const handlePrintInvoice = async (order) => {
+    if (!order?._id) return;
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(
+        `${BASE_URL.replace(/\/+$/, '')}/admin/orders/${order._id}/invoice?format=html&autoprint=1`,
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+      );
+      if (!res.ok) throw new Error('Failed to render printable invoice');
+      const html = await res.text();
+      const win = window.open('', '_blank', 'width=860,height=920');
+      if (!win) {
+        toast.warning('Pop-up blocked — allow pop-ups or download the PDF instead.');
+        return;
+      }
+      win.document.write(html);
+      win.document.close();
+    } catch (err) {
+      toast.error(err?.message || 'Could not open printable invoice');
+    }
+  };
+
+  const handleEmailInvoice = async (order) => {
+    if (!order?._id || isSendingInvoice) return;
+    try {
+      const res = await sendOrderInvoice(order._id).unwrap();
+      toast.success(res?.message || 'Invoice email sent to customer.');
+    } catch (err) {
+      toast.error(err?.data?.message || err?.message || 'Failed to email invoice');
+    }
+  };
+
   const orderList = Array.isArray(orders) ? orders : [];
 
   const filteredOrders = orderList.filter((ord) => {
@@ -564,6 +650,11 @@ const PaymentOrders = () => {
                               <div className="font-mono text-white text-xs font-bold">
                                 #{ord._id.slice(-8).toUpperCase()}
                               </div>
+                              {ord.invoiceNumber && (
+                                <div className="text-[10px] font-mono text-[#FF725E] mt-0.5">
+                                  {ord.invoiceNumber}
+                                </div>
+                              )}
                               <div className="text-[11px] text-gray-400 mt-0.5 flex items-center gap-1">
                                 <Clock className="w-3 h-3 text-gray-500 shrink-0" />
                                 <span>
@@ -636,6 +727,14 @@ const PaymentOrders = () => {
 
                             <td className="py-3.5 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                               <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  onClick={() => handleOpenInvoiceModal(ord)}
+                                  className="p-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-800 text-[#FF725E] hover:text-white transition-colors"
+                                  title="View / Download Invoice"
+                                >
+                                  <Receipt className="w-3.5 h-3.5" />
+                                </button>
+
                                 <button
                                   onClick={() => setSelectedOrderDetails(ord)}
                                   className="p-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 hover:text-white transition-colors"
@@ -721,6 +820,11 @@ const PaymentOrders = () => {
                     <h3 className="text-lg font-bold font-lexend text-white">
                       Order #{selectedOrderDetails._id.slice(-8).toUpperCase()}
                     </h3>
+                    {selectedOrderDetails.invoiceNumber && (
+                      <span className="px-2 py-0.5 rounded-md bg-gray-900 border border-gray-800 text-[11px] font-mono text-[#FF725E]">
+                        {selectedOrderDetails.invoiceNumber}
+                      </span>
+                    )}
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${
                         STATUS_BADGE_MAP[selectedOrderDetails.status] || STATUS_BADGE_MAP.pending
@@ -1043,6 +1147,23 @@ const PaymentOrders = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  onClick={() => handleOpenInvoiceModal(selectedOrderDetails)}
+                  className="px-3 py-2 rounded-xl bg-[#FF725E]/15 hover:bg-[#FF725E]/25 border border-[#FF725E]/40 text-[#FF725E] text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Invoice</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isDownloadingPdf}
+                  onClick={() => handleDownloadInvoicePdf(selectedOrderDetails)}
+                  className="px-3 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-200 text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5 text-gray-300" />
+                  <span>{isDownloadingPdf ? 'PDF...' : 'PDF'}</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => handlePrintPackingSlip(selectedOrderDetails)}
                   className="px-3 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-200 text-xs font-semibold flex items-center gap-1.5"
                 >
@@ -1125,6 +1246,181 @@ const PaymentOrders = () => {
                     <span>Push Alert</span>
                   </button>
                 )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Invoice Viewer Modal */}
+      {invoiceOrderRef && (
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-gray-950 border border-gray-800 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-gray-800 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Receipt className="w-5 h-5 text-[#FF725E] shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold font-lexend text-white truncate">
+                    {invoiceModalData?.invoiceNumber || `Invoice #${invoiceOrderRef._id.slice(-8).toUpperCase()}`}
+                  </h3>
+                  <p className="text-xs text-gray-400">
+                    Order #{invoiceOrderRef._id.slice(-8).toUpperCase()}
+                    {invoiceModalData?.paymentStatus ? ` · ${invoiceModalData.paymentStatus}` : ''}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setInvoiceOrderRef(null);
+                  setInvoiceModalData(null);
+                }}
+                className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-800/80 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 bg-gray-900/40 min-h-0">
+              {isLoadingInvoice ? (
+                <div className="py-16 text-center"><Loader /></div>
+              ) : invoiceModalData ? (
+                <div className="bg-white text-gray-900 rounded-xl overflow-hidden shadow-lg border border-gray-200">
+                  <div className="bg-[#0B1018] text-white px-6 py-5 flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-lg font-extrabold">{invoiceModalData.merchant?.name}</p>
+                      <p className="text-xs text-gray-400 mt-0.5">Official Merchandise Purchase Invoice</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-lg font-extrabold text-[#FF725E] tracking-wider">INVOICE</p>
+                      <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">
+                        {invoiceModalData.paymentStatus}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-6 space-y-5 text-xs">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pb-4 border-b border-gray-200">
+                      <div>
+                        <p className="text-[10px] font-bold text-gray-500 uppercase">Invoice #</p>
+                        <p className="font-bold text-gray-900 mt-0.5 break-all">{invoiceModalData.invoiceNumber}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold text-gray-500 uppercase">Order #</p>
+                        <p className="font-bold text-gray-900 mt-0.5">{invoiceModalData.orderNumber}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold text-gray-500 uppercase">Issued</p>
+                        <p className="font-bold text-gray-900 mt-0.5">
+                          {new Date(invoiceModalData.issuedAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold text-gray-500 uppercase">Payment</p>
+                        <p className="font-bold text-gray-900 mt-0.5">Card (Stripe)</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="p-3 rounded-lg bg-gray-50 border border-gray-200">
+                        <p className="text-[10px] font-bold text-gray-500 uppercase mb-1">Bill To</p>
+                        {invoiceModalData.billingAddress?.lines?.map((line, i) => (
+                          <p key={i} className="text-gray-800">{line}</p>
+                        ))}
+                        {invoiceModalData.customer?.email && (
+                          <p className="text-gray-500 mt-0.5">{invoiceModalData.customer.email}</p>
+                        )}
+                      </div>
+                      <div className="p-3 rounded-lg bg-gray-50 border border-gray-200">
+                        <p className="text-[10px] font-bold text-gray-500 uppercase mb-1">Ship To</p>
+                        {invoiceModalData.shippingAddress?.lines?.map((line, i) => (
+                          <p key={i} className="text-gray-800">{line}</p>
+                        ))}
+                      </div>
+                    </div>
+
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-y border-gray-200 bg-gray-50 text-[10px] uppercase text-gray-500">
+                          <th className="py-2 px-2">Item</th>
+                          <th className="py-2 px-2">Variant</th>
+                          <th className="py-2 px-2 text-center">Qty</th>
+                          <th className="py-2 px-2 text-right">Unit</th>
+                          <th className="py-2 px-2 text-right">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-200">
+                        {invoiceModalData.items?.map((it, idx) => (
+                          <tr key={idx}>
+                            <td className="py-2.5 px-2 font-semibold text-gray-900">{it.title}</td>
+                            <td className="py-2.5 px-2 text-gray-600">{it.variant}</td>
+                            <td className="py-2.5 px-2 text-center">{it.quantity}</td>
+                            <td className="py-2.5 px-2 text-right">{it.unitPriceFormatted}</td>
+                            <td className="py-2.5 px-2 text-right font-bold">{it.lineTotalFormatted}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+
+                    <div className="max-w-xs ml-auto space-y-1.5 pt-2">
+                      <div className="flex justify-between text-gray-600">
+                        <span>Subtotal</span>
+                        <span>{invoiceModalData.totals?.subtotalFormatted}</span>
+                      </div>
+                      {invoiceModalData.totals?.discountCents > 0 && (
+                        <div className="flex justify-between text-emerald-600">
+                          <span>
+                            Discount
+                            {invoiceModalData.totals?.couponCode ? ` (${invoiceModalData.totals.couponCode})` : ''}
+                          </span>
+                          <span>-{invoiceModalData.totals?.discountFormatted}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between text-gray-600">
+                        <span>{invoiceModalData.totals?.shippingLabel}</span>
+                        <span>{invoiceModalData.totals?.shippingFormatted}</span>
+                      </div>
+                      <div className="flex justify-between text-gray-600">
+                        <span>{invoiceModalData.totals?.taxLabel}</span>
+                        <span>{invoiceModalData.totals?.taxFormatted}</span>
+                      </div>
+                      <div className="flex justify-between text-base font-extrabold text-gray-900 border-t-2 border-gray-900 pt-2 mt-2">
+                        <span>Total</span>
+                        <span>{invoiceModalData.totals?.totalFormatted}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-t border-gray-800 bg-gray-950 shrink-0">
+              <button
+                type="button"
+                disabled={isSendingInvoice || !invoiceOrderRef.user?.email}
+                onClick={() => handleEmailInvoice(invoiceOrderRef)}
+                className="px-3.5 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 disabled:opacity-50 border border-gray-700 text-gray-200 text-xs font-semibold flex items-center gap-1.5"
+              >
+                <Mail className="w-3.5 h-3.5 text-[#FF725E]" />
+                <span>{isSendingInvoice ? 'Sending...' : 'Email Customer'}</span>
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handlePrintInvoice(invoiceOrderRef)}
+                  className="px-3.5 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-200 text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isDownloadingPdf}
+                  onClick={() => handleDownloadInvoicePdf(invoiceOrderRef)}
+                  className="px-4 py-2 rounded-xl bg-[#FF725E] hover:bg-[#ff5d47] text-black text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{isDownloadingPdf ? 'Generating...' : 'Download PDF'}</span>
+                </button>
               </div>
             </div>
           </div>
