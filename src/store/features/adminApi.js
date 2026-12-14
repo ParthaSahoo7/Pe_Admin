@@ -585,6 +585,16 @@ export const adminApi = createApi({
         method: 'POST',
       }),
     }),
+    getOrderInvoice: builder.query({
+      query: (id) => `/admin/orders/${id}/invoice`,
+      transformResponse: (res) => res.data,
+    }),
+    sendOrderInvoice: builder.mutation({
+      query: (id) => ({
+        url: `/admin/orders/${id}/send-invoice`,
+        method: 'POST',
+      }),
+    }),
 
     // Users
     getUsers: builder.query({
@@ -1194,6 +1204,8 @@ export const {
   useGetProductImagePresignedUrlMutation,
   useGetOrdersQuery,
   useGetOrderByIdQuery,
+  useLazyGetOrderInvoiceQuery,
+  useSendOrderInvoiceMutation,
   useFulfillOrderMutation,
   useAddOrderTrackingEventMutation,
   useDispatchOrderCourierMutation,
