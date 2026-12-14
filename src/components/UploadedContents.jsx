@@ -15,6 +15,7 @@ import Loader from "./Loader";
 import ConfirmationModal from "./ConfirmationModal";
 import MediaPreviewModal from "./MediaPreviewModal";
 import { formatWatchDuration } from "../utils/formatDuration";
+import { subscribeAdminEvent } from "../realtime/socketClient";
 import {
   CheckCircle2,
   AlertCircle,
@@ -135,9 +136,21 @@ export default function UploadedContents({ onTabChange }) {
   const [isBulkOperating, setIsBulkOperating] = useState(false);
   const [retryingIds, setRetryingIds] = useState(new Set());
 
-  const { data: mediaList, isLoading, error, isFetching, refetch } = useGetAdminMediaQuery(queryParams, {
-    pollingInterval: 15000, // Polls every 15s to update transcoding status live
-  });
+  const { data: mediaList, isLoading, error, isFetching, refetch } = useGetAdminMediaQuery(queryParams);
+
+  useEffect(() => {
+    let timer = null;
+    const unsubscribe = subscribeAdminEvent("media:transcode", () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        refetch();
+      }, 200);
+    });
+    return () => {
+      unsubscribe();
+      if (timer) clearTimeout(timer);
+    };
+  }, [refetch]);
 
   // Track previously transcoding items and notify when any completes
   const prevTranscodingIds = useRef(new Set());

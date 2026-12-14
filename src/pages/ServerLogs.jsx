@@ -25,6 +25,7 @@ import {
   useClearBackendLogsMutation,
 } from '../store/features/adminApi';
 import Loader from '../components/Loader';
+import { subscribeAdminEvent } from '../realtime/socketClient';
 
 const LEVEL_STYLES = {
   error: {
@@ -246,9 +247,22 @@ export default function ServerLogs() {
     limit: 50,
   };
 
-  const { data, isLoading, isFetching, refetch } = useGetBackendLogsQuery(queryParams, {
-    pollingInterval: livePolling ? 5000 : 0,
-  });
+  const { data, isLoading, isFetching, refetch } = useGetBackendLogsQuery(queryParams);
+
+  useEffect(() => {
+    if (!livePolling) return undefined;
+    let timer = null;
+    const unsubscribe = subscribeAdminEvent('logs:append', () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        refetch();
+      }, 300);
+    });
+    return () => {
+      unsubscribe();
+      if (timer) clearTimeout(timer);
+    };
+  }, [livePolling, refetch]);
   const [clearLogs, { isLoading: isPurging }] = useClearBackendLogsMutation();
 
   const items = data?.items || [];

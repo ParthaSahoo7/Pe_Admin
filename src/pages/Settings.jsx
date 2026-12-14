@@ -23,6 +23,7 @@ import {
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { disconnectAdminSocket } from '../realtime/socketClient';
 import { logout } from '../store/features/authSlice';
 import { useGetUserQuery, useLogoutMutation } from '../store/features/authApi';
 import {
@@ -195,6 +196,7 @@ const Settings = () => {
     }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    disconnectAdminSocket();
     dispatch(logout());
     toast.info('Signed out successfully.');
     navigate('/', { replace: true });

@@ -21,6 +21,7 @@ import AudienceTab from '../components/analytics/AudienceTab';
 import CommerceTab from '../components/analytics/CommerceTab';
 import { MediaDeepDiveModal, ArtistDeepDiveModal, AlbumDeepDiveModal } from '../components/analytics/AnalyticsModals';
 import { downloadAnalyticsCsv } from '../components/analytics/analyticsFormatters';
+import { subscribeAdminEvent } from '../realtime/socketClient';
 
 function useDebouncedValue(value, delay = 300) {
   const [debounced, setDebounced] = useState(value);
@@ -89,10 +90,23 @@ export default function Analytics() {
     page: artistPage,
     limit: 18,
   });
-  const radioQuery = useGetAnalyticsRadioQuery(
-    { window: timeWindow },
-    { pollingInterval: activeTab === 'radio' ? 15000 : 0 }
-  );
+  const radioQuery = useGetAnalyticsRadioQuery({ window: timeWindow });
+  const { refetch: refetchRadio } = radioQuery;
+
+  useEffect(() => {
+    if (activeTab !== 'radio') return undefined;
+    let timer = null;
+    const unsubscribe = subscribeAdminEvent('radio:presence', () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        refetchRadio();
+      }, 250);
+    });
+    return () => {
+      unsubscribe();
+      if (timer) clearTimeout(timer);
+    };
+  }, [activeTab, refetchRadio]);
   const audienceQuery = useGetAnalyticsAudienceQuery({ window: timeWindow });
   const commerceQuery = useGetAnalyticsCommerceQuery({ window: timeWindow });
   const mediaDetailQuery = useGetAnalyticsMediaDetailQuery(inspectMediaId, {
