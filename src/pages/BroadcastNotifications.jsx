@@ -181,7 +181,7 @@ const BroadcastNotifications = () => {
   const { data: productsData } = useGetProductsQuery();
 
   const [sendBroadcast, { isLoading: isSending }] = useSendBroadcastMutation();
-  const [cancelBroadcast] = useCancelBroadcastMutation();
+  const [cancelBroadcast, { isLoading: isDeletingBroadcast }] = useCancelBroadcastMutation();
   const [estimateReach, { data: reachData, isLoading: isEstimating }] = useEstimatePushReachMutation();
   const [getBroadcastImagePresignedUrl] = useGetBroadcastImagePresignedUrlMutation();
   const [getBannerPresignedUrl] = useGetBannerImagePresignedUrlMutation();
@@ -196,6 +196,7 @@ const BroadcastNotifications = () => {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [pendingBroadcastCrop, setPendingBroadcastCrop] = useState(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const {
     data: campaignDetails,
@@ -1357,26 +1358,22 @@ const BroadcastNotifications = () => {
                         >
                           <BarChart3 className="w-3.5 h-3.5" />
                         </button>
-                        {canCancel && (
-                          <button
-                            type="button"
-                            onClick={async (e) => {
-                              e.stopPropagation();
-                              try {
-                                await cancelBroadcast(item._id).unwrap();
-                                toast.info('Broadcast cancelled.');
-                                refetchBroadcasts();
-                                refetchStats();
-                              } catch {
-                                toast.error('Failed to cancel broadcast');
-                              }
-                            }}
-                            title="Cancel scheduled/queued campaign"
-                            className="p-1.5 rounded bg-red-900/30 text-red-300 hover:bg-red-900/60 border border-red-900/50 transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteTarget({
+                              id: item._id || item.eventKey,
+                              eventKey: item.eventKey,
+                              title: item.title || 'Notification Broadcast',
+                              isPending: canCancel,
+                            });
+                          }}
+                          title={canCancel ? 'Cancel & delete broadcast' : 'Delete broadcast'}
+                          className="p-1.5 rounded bg-red-900/30 text-red-300 hover:bg-red-900/60 border border-red-900/50 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
                   );
@@ -1403,6 +1400,40 @@ const BroadcastNotifications = () => {
         cancelText="Cancel"
         variant="info"
         isLoading={isSending}
+      />
+
+      {/* Delete / Cancel Broadcast Confirm Modal */}
+      <ConfirmationModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => !isDeletingBroadcast && setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget?.id) return;
+          try {
+            const res = await cancelBroadcast(deleteTarget.id).unwrap();
+            if (selectedCampaignKey && selectedCampaignKey === deleteTarget.eventKey) {
+              setSelectedCampaignKey('');
+            }
+            toast.success(
+              res?.cancelled ? 'Scheduled broadcast cancelled and deleted.' : 'Broadcast deleted.'
+            );
+            setDeleteTarget(null);
+            refetchBroadcasts();
+            refetchStats();
+          } catch (err) {
+            toast.error(err?.data?.message || 'Failed to delete broadcast');
+          }
+        }}
+        title={deleteTarget?.isPending ? 'Cancel & Delete Broadcast' : 'Delete Broadcast'}
+        itemName={deleteTarget?.title}
+        message={
+          deleteTarget?.isPending
+            ? `Cancel pending deliveries for "${deleteTarget?.title}" and permanently remove this broadcast?`
+            : `Permanently delete "${deleteTarget?.title}" along with its delivery logs and in-app notification records?`
+        }
+        confirmText={deleteTarget?.isPending ? 'Cancel & Delete' : 'Delete Broadcast'}
+        cancelText="Keep"
+        variant="danger"
+        isLoading={isDeletingBroadcast}
       />
 
       {/* Campaign Analytics Drilldown Modal */}

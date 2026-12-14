@@ -880,7 +880,7 @@ export const adminApi = createApi({
     }),
     cancelBroadcast: builder.mutation({
       query: (id) => ({
-        url: `/admin/broadcasts/${id}`,
+        url: `/admin/broadcasts/${encodeURIComponent(id)}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['Broadcasts', 'PushStats', 'Audit'],

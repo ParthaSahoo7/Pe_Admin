@@ -62,6 +62,36 @@ const readAsDataUrlPromise = (file) => {
   });
 };
 
+const OBJECT_ID_REGEX = /^[a-f\d]{24}$/i;
+
+/**
+ * Resolve a human-readable artist label from media metadata without leaking raw MongoDB ObjectIds.
+ */
+const resolveMediaArtist = (item) => {
+  if (!item) return "";
+  const candidates = [
+    item.artistName,
+    typeof item.artist === "object" ? item.artist?.name : item.artist,
+    typeof item.uploadedBy === "object" ? item.uploadedBy?.username : item.uploadedBy,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string") {
+      const trimmed = candidate.trim();
+      if (trimmed && !OBJECT_ID_REGEX.test(trimmed)) return trimmed;
+    }
+  }
+  return "";
+};
+
+const resolveMediaGenre = (item) => {
+  if (!item) return "";
+  if (typeof item.genre === "string" && item.genre.trim()) return item.genre.trim();
+  if (Array.isArray(item.genres) && item.genres.length > 0) {
+    return String(item.genres[0] || "").trim();
+  }
+  return "";
+};
+
 export default function FeaturedBillboard() {
   const { data: banners = [], isLoading, refetch } = useGetHeroBannersQuery();
   const [createHeroBanner, { isLoading: isCreating }] = useCreateHeroBannerMutation();
@@ -104,7 +134,7 @@ export default function FeaturedBillboard() {
     badgeText: "FEATURED",
     imageUrl: PRESET_BACKGROUNDS[0],
     mediaId: "",
-    ctaText: "Watch Now",
+    ctaText: "Play",
     customUrl: "",
     order: 0,
     isActive: true,
@@ -124,12 +154,15 @@ export default function FeaturedBillboard() {
 
   // Filtered published catalog for the Visual Picker
   const filteredCatalog = useMemo(() => {
+    const query = mediaSearchQuery.trim().toLowerCase();
     return publishedMedia.filter((m) => {
+      const artistLabel = resolveMediaArtist(m).toLowerCase();
+      const genreLabel = resolveMediaGenre(m).toLowerCase();
       const matchSearch =
-        !mediaSearchQuery.trim() ||
-        (m.title && m.title.toLowerCase().includes(mediaSearchQuery.toLowerCase())) ||
-        (m.artist && m.artist.toLowerCase().includes(mediaSearchQuery.toLowerCase())) ||
-        (m.genre && m.genre.toLowerCase().includes(mediaSearchQuery.toLowerCase()));
+        !query ||
+        (m.title && m.title.toLowerCase().includes(query)) ||
+        artistLabel.includes(query) ||
+        genreLabel.includes(query);
       const matchType =
         mediaFilterType === "all" ||
         (m.type && m.type.toLowerCase() === mediaFilterType.toLowerCase());
@@ -155,7 +188,7 @@ export default function FeaturedBillboard() {
       badgeText: "FEATURED",
       imageUrl: PRESET_BACKGROUNDS[Math.floor(Math.random() * PRESET_BACKGROUNDS.length)],
       mediaId: "",
-      ctaText: "Watch Now",
+      ctaText: "Play",
       customUrl: "",
       order: sortedBanners.length,
       isActive: true,
@@ -172,7 +205,7 @@ export default function FeaturedBillboard() {
       badgeText: banner.badgeText || "FEATURED",
       imageUrl: banner.imageUrl || "",
       mediaId: banner.mediaId?._id || banner.mediaId || "",
-      ctaText: banner.ctaText || "Watch Now",
+      ctaText: banner.ctaText || "Play",
       customUrl: banner.customUrl || "",
       order: banner.order ?? 0,
       isActive: banner.isActive !== false,
@@ -236,6 +269,7 @@ export default function FeaturedBillboard() {
 
   // Select item from visual media catalog
   const handleSelectMediaCard = (item) => {
+    const artistLabel = resolveMediaArtist(item);
     setFormData((prev) => ({
       ...prev,
       mediaId: item._id,
@@ -246,13 +280,13 @@ export default function FeaturedBillboard() {
       tagline:
         prev.tagline.trim() && !prev.tagline.includes("Trending Worldwide")
           ? prev.tagline
-          : item.description || (item.artist ? `By ${item.artist}` : `Featured ${item.type}`),
+          : item.description || (artistLabel ? `By ${artistLabel}` : `Featured ${item.type}`),
       // Auto-fill image if default
       imageUrl:
         prev.imageUrl && !PRESET_BACKGROUNDS.includes(prev.imageUrl)
           ? prev.imageUrl
           : item.thumbnailUrl || item.image || prev.imageUrl,
-      ctaText: item.type === "music" ? "Play Song" : "Watch Now",
+      ctaText: item.type === "music" ? "Play Song" : "Play",
     }));
     setIsMediaPickerOpen(false);
     toast.success(`Linked to "${item.title}"`);
@@ -422,7 +456,7 @@ export default function FeaturedBillboard() {
                     className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-black hover:bg-gray-200 font-bold text-xs sm:text-sm transition-all shadow-xl hover:scale-105"
                   >
                     <Play className="w-4 h-4 fill-current ml-0.5" />
-                    <span>{activeBanner.ctaText || "Watch Now"}</span>
+                    <span>{activeBanner.ctaText || "Play"}</span>
                   </button>
                 ) : activeBanner.customUrl ? (
                   <a
@@ -693,7 +727,7 @@ export default function FeaturedBillboard() {
                           {selectedMediaItem.title}
                         </h4>
                         <p className="text-xs text-gray-400 truncate">
-                          {selectedMediaItem.artist || selectedMediaItem.genre || "Catalog Content"}
+                          {resolveMediaArtist(selectedMediaItem) || resolveMediaGenre(selectedMediaItem) || "Catalog Content"}
                           {selectedMediaItem.duration ? ` • ${formatWatchDuration(selectedMediaItem.duration)}` : ""}
                         </p>
                       </div>
@@ -807,7 +841,7 @@ export default function FeaturedBillboard() {
                   <label className="block text-gray-300 font-medium mb-1">CTA Button Text</label>
                   <input
                     type="text"
-                    placeholder="Watch Now"
+                    placeholder="Play"
                     value={formData.ctaText}
                     onChange={(e) => setFormData((prev) => ({ ...prev, ctaText: e.target.value }))}
                     className="w-full bg-gray-900 border border-gray-800 rounded-xl px-3.5 py-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-[#FF725E]"
@@ -1165,7 +1199,7 @@ export default function FeaturedBillboard() {
                               {item.title}
                             </h4>
                             <p className="text-[11px] text-gray-400 truncate mt-0.5">
-                              {item.artist || item.genre || "Catalog Media"}
+                              {resolveMediaArtist(item) || resolveMediaGenre(item) || "Catalog Media"}
                             </p>
                           </div>
 
