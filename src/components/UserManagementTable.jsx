@@ -96,7 +96,10 @@ export default function UserManagementTable() {
         const term = searchTerm.trim().toLowerCase();
         return (
           item.title?.toLowerCase().includes(term) ||
+          item.artistName?.toLowerCase?.().includes(term) ||
+          item.artist?.name?.toLowerCase?.().includes(term) ||
           item.artist?.toLowerCase?.().includes(term) ||
+          item.uploadedBy?.username?.toLowerCase?.().includes(term) ||
           item.uploadedBy?.toLowerCase?.().includes(term)
         );
       })
