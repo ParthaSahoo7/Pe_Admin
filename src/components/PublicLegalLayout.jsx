@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, FileText, Printer, ArrowRight, UserX } from 'lucide-react';
+import { ShieldCheck, FileText, Printer, ArrowRight, UserX, LifeBuoy } from 'lucide-react';
 import { LEGAL_META } from '../data/legalDocuments';
 import BrandLogo from './BrandLogo';
 
@@ -61,6 +61,17 @@ export default function PublicLegalLayout({
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Privacy</span>
+            </Link>
+            <Link
+              to="/support"
+              className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
+                activePage === 'support'
+                  ? 'bg-[#FF725E] text-white'
+                  : 'text-gray-300 hover:bg-gray-800'
+              }`}
+            >
+              <LifeBuoy className="w-3.5 h-3.5" />
+              <span>Support</span>
             </Link>
             <Link
               to="/delete-account"

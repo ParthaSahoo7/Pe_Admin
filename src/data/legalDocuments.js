@@ -608,3 +608,67 @@ export const ACCOUNT_DELETION_POLICY = {
     },
   ],
 };
+
+export const SUPPORT_GUIDE = {
+  title: 'Support & Help Center',
+  effectiveDate: LEGAL_META.effectiveDate,
+  lastUpdated: LEGAL_META.lastUpdated,
+  acknowledgment:
+    'Need direct assistance? Reach out by email anytime and include your registered account email and device model so our support team can help quickly.',
+  sections: [
+    {
+      number: '1',
+      heading: 'Contacting Support',
+      paragraphs: [
+        `Our support team assists listeners, store customers, and independent artists using ${LEGAL_META.brand} on iOS, Android, and the web.`,
+        `For fastest assistance, email ${LEGAL_META.supportEmail} with your registered account email, device model (iPhone/Android), OS version, and a short description of your issue or order ID.`,
+      ],
+    },
+    {
+      number: '2',
+      heading: 'Account, Sign-In & Verification',
+      paragraphs: [
+        'Help with signing in, verification codes, passwords, or managing your account:',
+      ],
+      bullets: [
+        'Sign-In Methods: Sign in with your verified email & password, Continue with Google, or Continue with Apple.',
+        'Email Verification & Password Reset: If you did not receive an OTP email, check your spam/junk folder or request a fresh code from the Forgot Password or Verify Email screen.',
+        'Account Deletion: You can permanently delete your account inside the app (Profile → Settings → Delete account) or online at /delete-account.',
+      ],
+    },
+    {
+      number: '3',
+      heading: 'Music, Video, Live Radio & Downloads',
+      paragraphs: [
+        'Troubleshooting playback, background audio, and offline library access:',
+      ],
+      bullets: [
+        'Streaming & Live Radio: Make sure you have an active internet connection. Audio continues playing in the background when you lock your screen or switch apps.',
+        'Playlists & Library: Create custom playlists, add songs via the + menu, and manage favorites under the Library tab.',
+        'Offline Downloads: Supported tracks saved for offline listening appear under Library → Downloads. Signing out clears encrypted offline files from the device.',
+      ],
+    },
+    {
+      number: '4',
+      heading: 'Merchandise Store, Orders & Invoices',
+      paragraphs: [
+        'Support for official merchandise purchases, shipping addresses, and receipts:',
+      ],
+      bullets: [
+        'Order Status & Invoices: View order history, shipping details, tracking information, and itemized invoices under Profile → Order History.',
+        'Payments & Billing: Store orders are processed securely via Stripe. Contact support with your Order ID if you need help with a damaged item, address update before shipment, or refund inquiry.',
+      ],
+    },
+    {
+      number: '5',
+      heading: 'Artists, Creator Studio & Rights Inquiries',
+      paragraphs: [
+        'Information for artists, labels, and rights holders:',
+      ],
+      bullets: [
+        'Creator Studio: Apply to become an artist under Profile → Apply as Artist to upload tracks, manage albums, and view analytics once approved.',
+        'Copyright & Content Rights: For licensing, takedown, or DMCA inquiries, email us with the content title, share link, and ownership details.',
+      ],
+    },
+  ],
+};

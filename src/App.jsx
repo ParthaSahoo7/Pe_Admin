@@ -28,6 +28,7 @@ import ServerLogs from './pages/ServerLogs';
 import PublicTerms from './pages/PublicTerms';
 import PublicPrivacy from './pages/PublicPrivacy';
 import PublicDeleteAccount from './pages/PublicDeleteAccount';
+import PublicSupport from './pages/PublicSupport';
 
 function App() {
   return (
@@ -46,6 +47,8 @@ function App() {
           <Route path="/delete-account" element={<PublicDeleteAccount />} />
           <Route path="/account-deletion" element={<PublicDeleteAccount />} />
           <Route path="/data-deletion" element={<PublicDeleteAccount />} />
+          <Route path="/support" element={<PublicSupport />} />
+          <Route path="/help" element={<PublicSupport />} />
 
           {/* Authenticated Admin Portal Routes */}
           <Route element={<ProtectedRoute />}>
