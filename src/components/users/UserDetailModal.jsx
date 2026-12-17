@@ -19,6 +19,7 @@ import {
   Award,
   Power,
   History,
+  RotateCcw,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import {
@@ -26,8 +27,15 @@ import {
   useUpdateUserMutation,
   useRevokeUserSessionsMutation,
   useDeleteAdminUserMutation,
+  useRestoreAdminUserMutation,
+  usePurgeAdminUserMutation,
 } from '../../store/features/adminApi';
 import Loader from '../Loader';
+import {
+  getDisplayEmail,
+  getDisplayUsername,
+  getUserStatusMeta,
+} from './userStatusHelpers';
 
 function UserAvatar({ src, name, size = 'lg' }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -57,6 +65,7 @@ function UserAvatar({ src, name, size = 'lg' }) {
 export default function UserDetailModal({ userId, currentAdminId, onClose }) {
   const [modalTab, setModalTab] = useState('overview');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmPurge, setConfirmPurge] = useState(false);
 
   const { data, isLoading, error, refetch } = useGetUserDetailQuery(userId, {
     skip: !userId,
@@ -64,10 +73,13 @@ export default function UserDetailModal({ userId, currentAdminId, onClose }) {
   const [updateUser, { isLoading: isUpdating }] = useUpdateUserMutation();
   const [revokeSessions, { isLoading: isRevoking }] = useRevokeUserSessionsMutation();
   const [deleteUser, { isLoading: isDeleting }] = useDeleteAdminUserMutation();
+  const [restoreUser, { isLoading: isRestoring }] = useRestoreAdminUserMutation();
+  const [purgeUser, { isLoading: isPurging }] = usePurgeAdminUserMutation();
 
   useEffect(() => {
     setModalTab('overview');
     setConfirmDelete(false);
+    setConfirmPurge(false);
     if (!userId) return undefined;
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
@@ -91,7 +103,11 @@ export default function UserDetailModal({ userId, currentAdminId, onClose }) {
 
   const isSelf = Boolean(user && currentAdminId && String(user._id) === String(currentAdminId));
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim();
-  const displayName = fullName || user?.username || user?.email || 'User';
+  const displayEmail = getDisplayEmail(user);
+  const displayUsername = getDisplayUsername(user);
+  const displayName =
+    fullName || (user?.isPiiPurged ? 'Deleted User' : displayUsername || displayEmail) || 'User';
+  const statusMeta = getUserStatusMeta(user);
 
   const handlePatch = async (patch, successMessage) => {
     try {
@@ -118,10 +134,31 @@ export default function UserDetailModal({ userId, currentAdminId, onClose }) {
   const handleDeleteUser = async () => {
     try {
       await deleteUser(user._id).unwrap();
-      toast.success(`User "${displayName}" deleted.`);
+      toast.success(`User "${displayName}" deleted (retained 30 days in Deleted Accounts).`);
       onClose();
     } catch (err) {
       toast.error(err?.data?.message || 'Failed to delete user.');
+    }
+  };
+
+  const handleRestoreUser = async () => {
+    try {
+      await restoreUser(user._id).unwrap();
+      toast.success(`Account "${displayEmail}" restored to active.`);
+      refetch();
+    } catch (err) {
+      toast.error(err?.data?.message || 'Failed to restore account.');
+    }
+  };
+
+  const handlePurgeUser = async () => {
+    try {
+      await purgeUser(user._id).unwrap();
+      toast.success('Personal data purged from deleted account.');
+      setConfirmPurge(false);
+      refetch();
+    } catch (err) {
+      toast.error(err?.data?.message || 'Failed to purge deleted account.');
     }
   };
 
@@ -175,19 +212,13 @@ export default function UserDetailModal({ userId, currentAdminId, onClose }) {
                     <h2 className="text-xl font-bold font-lexend text-white truncate">
                       {displayName}
                     </h2>
-                    {user.username && fullName && (
-                      <span className="text-xs text-gray-400 font-mono">@{user.username}</span>
+                    {displayUsername && fullName && (
+                      <span className="text-xs text-gray-400 font-mono">@{displayUsername}</span>
                     )}
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-                        user.isBan
-                          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                          : user.isDeactivated
-                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                            : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                      }`}
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusMeta.badgeClass}`}
                     >
-                      {user.isBan ? 'Banned' : user.isDeactivated ? 'Deactivated' : 'Active'}
+                      {statusMeta.label}
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase bg-gray-800 text-gray-200 border border-gray-700">
                       {user.role || 'user'}
@@ -197,7 +228,7 @@ export default function UserDetailModal({ userId, currentAdminId, onClose }) {
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-300">
                     <span className="inline-flex items-center gap-1.5">
                       <Mail className="w-3.5 h-3.5 text-gray-500" />
-                      <span>{user.email}</span>
+                      <span>{user.isPiiPurged ? 'PII Purged' : displayEmail}</span>
                       {user.isEmailVerified ? (
                         <CheckCircle2
                           className="w-3.5 h-3.5 text-emerald-400"
@@ -249,119 +280,189 @@ export default function UserDetailModal({ userId, currentAdminId, onClose }) {
               </div>
             </div>
 
-            {/* Admin Actions Toolbar */}
-            <div className="p-4 rounded-2xl bg-[#090C12] border border-gray-800/80 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="text-xs text-gray-400 flex items-center gap-1.5">
-                  <Shield className="w-3.5 h-3.5 text-[#FF725E]" />
-                  <span>Role:</span>
-                  <select
-                    value={user.role || 'user'}
-                    disabled={isUpdating || isSelf}
-                    onChange={(e) =>
-                      handlePatch({ role: e.target.value }, `Role updated to ${e.target.value}`)
-                    }
-                    className="bg-[#0E121A] border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#FF725E] disabled:opacity-50"
-                  >
-                    <option value="user">User (Listener)</option>
-                    <option value="artist">Artist (Creator)</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                </label>
+            {/* 30-Day Deletion Retention Notice or Admin Actions Toolbar */}
+            {user.isDeleted ? (
+              <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-700/70 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1 text-xs">
+                    <div className="text-sm font-semibold text-white">
+                      {user.isPiiPurged
+                        ? 'Deleted Account (PII Scrubbed)'
+                        : 'Deleted Account — 30-Day Retention Window'}
+                    </div>
+                    <p className="text-gray-400">
+                      {user.isPiiPurged
+                        ? `Personal identity data was scrubbed on ${user.purgedAt ? new Date(user.purgedAt).toLocaleString() : '—'}. Financial and order history remains anonymized.`
+                        : `Deleted ${user.deletedBy === 'admin' ? 'by Admin' : 'by user'} on ${user.deletedAt ? new Date(user.deletedAt).toLocaleString() : '—'}. Scheduled PII purge: ${user.purgeAfter ? new Date(user.purgeAfter).toLocaleDateString() : '30 days'}. Login is locked; the user may sign up fresh immediately.`}
+                    </p>
+                  </div>
 
-                <button
-                  type="button"
-                  disabled={isUpdating}
-                  onClick={() =>
-                    handlePatch(
-                      { isEmailVerified: !user.isEmailVerified },
-                      user.isEmailVerified
-                        ? 'Marked email as unverified'
-                        : 'Email manually verified'
-                    )
-                  }
-                  className="px-3 py-1.5 rounded-lg bg-[#0E121A] hover:bg-gray-800 border border-gray-700 text-xs font-medium text-gray-200 flex items-center gap-1.5"
-                >
-                  <CheckCircle2
-                    className={`w-3.5 h-3.5 ${
-                      user.isEmailVerified ? 'text-emerald-400' : 'text-amber-400'
-                    }`}
-                  />
-                  <span>{user.isEmailVerified ? 'Unverify Email' : 'Verify Email'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isRevoking}
-                  onClick={handleRevokeSessions}
-                  className="px-3 py-1.5 rounded-lg bg-[#0E121A] hover:bg-gray-800 border border-gray-700 text-xs font-medium text-gray-200 flex items-center gap-1.5"
-                >
-                  <LogOut className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>{isRevoking ? 'Revoking...' : 'Force Logout'}</span>
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={isUpdating || isSelf}
-                  onClick={() =>
-                    handlePatch(
-                      { isDeactivated: !user.isDeactivated },
-                      user.isDeactivated ? 'Account reactivated' : 'Account deactivated'
-                    )
-                  }
-                  className="px-3 py-1.5 rounded-lg bg-[#0E121A] hover:bg-gray-800 border border-gray-700 text-xs font-medium text-amber-300 disabled:opacity-40 flex items-center gap-1.5"
-                >
-                  <Power className="w-3.5 h-3.5" />
-                  <span>{user.isDeactivated ? 'Reactivate' : 'Deactivate'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isUpdating || isSelf}
-                  onClick={() =>
-                    handlePatch(
-                      { isBan: !user.isBan },
-                      user.isBan ? 'User unbanned' : 'User banned and signed out'
-                    )
-                  }
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40 flex items-center gap-1.5 ${
-                    user.isBan
-                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                      : 'bg-rose-600/90 hover:bg-rose-500 text-white'
-                  }`}
-                >
-                  {user.isBan ? (
-                    <>
-                      <UserCheck className="w-3.5 h-3.5" />
-                      <span>Unban</span>
-                    </>
-                  ) : (
-                    <>
-                      <Ban className="w-3.5 h-3.5" />
-                      <span>Ban Account</span>
-                    </>
+                  {!user.isPiiPurged && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {user.deletedOriginalEmail && (
+                        <button
+                          type="button"
+                          disabled={isRestoring}
+                          onClick={handleRestoreUser}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white flex items-center gap-1.5 disabled:opacity-50"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>{isRestoring ? 'Restoring...' : 'Restore Account'}</span>
+                        </button>
+                      )}
+                      {!confirmPurge && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmPurge(true)}
+                          className="px-3 py-1.5 rounded-lg bg-[#0E121A] hover:bg-rose-950/50 border border-rose-500/40 text-xs font-medium text-rose-300 flex items-center gap-1.5"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Purge PII Now</span>
+                        </button>
+                      )}
+                    </div>
                   )}
-                </button>
+                </div>
 
-                {!isSelf && !confirmDelete && (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(true)}
-                    className="px-3 py-1.5 rounded-lg bg-[#0E121A] hover:bg-rose-950/50 border border-gray-800 hover:border-rose-500/40 text-xs font-medium text-rose-300 flex items-center gap-1.5"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Delete</span>
-                  </button>
+                {confirmPurge && !user.isPiiPurged && (
+                  <div className="p-3 rounded-xl bg-rose-950/30 border border-rose-500/40 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="text-rose-200">
+                      <strong>Permanently purge personal data?</strong> Scrubs original email, name, phone, addresses, and profile PII immediately. This account can no longer be restored.
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isPurging}
+                        onClick={handlePurgeUser}
+                        className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold"
+                      >
+                        {isPurging ? 'Purging...' : 'Confirm Purge'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmPurge(false)}
+                        className="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
-            </div>
+            ) : (
+              <div className="p-4 rounded-2xl bg-[#090C12] border border-gray-800/80 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="text-xs text-gray-400 flex items-center gap-1.5">
+                    <Shield className="w-3.5 h-3.5 text-[#FF725E]" />
+                    <span>Role:</span>
+                    <select
+                      value={user.role || 'user'}
+                      disabled={isUpdating || isSelf}
+                      onChange={(e) =>
+                        handlePatch({ role: e.target.value }, `Role updated to ${e.target.value}`)
+                      }
+                      className="bg-[#0E121A] border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#FF725E] disabled:opacity-50"
+                    >
+                      <option value="user">User (Listener)</option>
+                      <option value="artist">Artist (Creator)</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                  </label>
 
-            {confirmDelete && (
+                  <button
+                    type="button"
+                    disabled={isUpdating}
+                    onClick={() =>
+                      handlePatch(
+                        { isEmailVerified: !user.isEmailVerified },
+                        user.isEmailVerified
+                          ? 'Marked email as unverified'
+                          : 'Email manually verified'
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-[#0E121A] hover:bg-gray-800 border border-gray-700 text-xs font-medium text-gray-200 flex items-center gap-1.5"
+                  >
+                    <CheckCircle2
+                      className={`w-3.5 h-3.5 ${
+                        user.isEmailVerified ? 'text-emerald-400' : 'text-amber-400'
+                      }`}
+                    />
+                    <span>{user.isEmailVerified ? 'Unverify Email' : 'Verify Email'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isRevoking}
+                    onClick={handleRevokeSessions}
+                    className="px-3 py-1.5 rounded-lg bg-[#0E121A] hover:bg-gray-800 border border-gray-700 text-xs font-medium text-gray-200 flex items-center gap-1.5"
+                  >
+                    <LogOut className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>{isRevoking ? 'Revoking...' : 'Force Logout'}</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isUpdating || isSelf}
+                    onClick={() =>
+                      handlePatch(
+                        { isDeactivated: !user.isDeactivated },
+                        user.isDeactivated ? 'Account reactivated' : 'Account deactivated'
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-[#0E121A] hover:bg-gray-800 border border-gray-700 text-xs font-medium text-amber-300 disabled:opacity-40 flex items-center gap-1.5"
+                  >
+                    <Power className="w-3.5 h-3.5" />
+                    <span>{user.isDeactivated ? 'Reactivate' : 'Deactivate'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isUpdating || isSelf}
+                    onClick={() =>
+                      handlePatch(
+                        { isBan: !user.isBan },
+                        user.isBan ? 'User unbanned' : 'User banned and signed out'
+                      )
+                    }
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40 flex items-center gap-1.5 ${
+                      user.isBan
+                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                        : 'bg-rose-600/90 hover:bg-rose-500 text-white'
+                    }`}
+                  >
+                    {user.isBan ? (
+                      <>
+                        <UserCheck className="w-3.5 h-3.5" />
+                        <span>Unban</span>
+                      </>
+                    ) : (
+                      <>
+                        <Ban className="w-3.5 h-3.5" />
+                        <span>Ban Account</span>
+                      </>
+                    )}
+                  </button>
+
+                  {!isSelf && !confirmDelete && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(true)}
+                      className="px-3 py-1.5 rounded-lg bg-[#0E121A] hover:bg-rose-950/50 border border-gray-800 hover:border-rose-500/40 text-xs font-medium text-rose-300 flex items-center gap-1.5"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {confirmDelete && !user.isDeleted && (
               <div className="p-4 rounded-xl bg-rose-950/30 border border-rose-500/40 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="text-rose-200">
-                  <strong>Delete account?</strong> Marks this user deleted, revokes all active tokens, and hides them from directory.
+                  <strong>Delete account?</strong> Locks login, frees the user&apos;s email for fresh signup, and moves this record to <strong>Deleted Accounts</strong> for 30-day retention.
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -439,6 +540,26 @@ export default function UserDetailModal({ userId, currentAdminId, onClose }) {
                       {user.updatedAt ? new Date(user.updatedAt).toLocaleString() : '—'}
                     </span>
                   </div>
+                  {user.isDeleted && (
+                    <>
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Deleted At</span>
+                        <span className="text-gray-200">
+                          {user.deletedAt ? new Date(user.deletedAt).toLocaleString() : '—'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Deleted By</span>
+                        <span className="text-gray-200 capitalize">{user.deletedBy || 'self'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Retention Purge Date</span>
+                        <span className="text-gray-200">
+                          {user.purgeAfter ? new Date(user.purgeAfter).toLocaleDateString() : '—'}
+                        </span>
+                      </div>
+                    </>
+                  )}
                   {artist && (
                     <div className="pt-2 border-t border-gray-800 flex items-center justify-between">
                       <span className="inline-flex items-center gap-1.5 text-[#FF8675] font-semibold">
