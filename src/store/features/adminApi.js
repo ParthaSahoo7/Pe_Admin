@@ -946,14 +946,6 @@ export const adminApi = createApi({
       providesTags: ['RadioStations'],
       transformResponse: (res) => res.data || [],
     }),
-    seedDefaultRadioStations: builder.mutation({
-      query: () => ({
-        url: '/admin/radio-stations/seed-defaults',
-        method: 'POST',
-      }),
-      invalidatesTags: ['RadioStations', 'Audit'],
-      transformResponse: (res) => res,
-    }),
     createRadioStation: builder.mutation({
       query: (body) => ({
         url: '/admin/radio-stations',
@@ -1268,7 +1260,6 @@ export const {
   useDeleteHeroBannerMutation,
   useGetBannerImagePresignedUrlMutation,
   useGetRadioStationsQuery,
-  useSeedDefaultRadioStationsMutation,
   useCreateRadioStationMutation,
   useUpdateRadioStationMutation,
   useDeleteRadioStationMutation,
