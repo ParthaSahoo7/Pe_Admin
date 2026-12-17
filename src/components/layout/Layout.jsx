@@ -15,7 +15,7 @@ import Settings from '../../assets/nav_icon/settings.png';
 import Admin from '../../assets/nav_icon/admin.png';
 import { useState, useEffect, useRef } from 'react';
 
-import { Bell, Mail, Terminal, UserCheck, Sparkles, LogOut, Tag, Disc3 } from 'lucide-react';
+import { Bell, Mail, Terminal, UserCheck, Sparkles, LogOut, Tag, Disc3, ShieldAlert } from 'lucide-react';
 import BrandLogo from '../BrandLogo';
 import { disconnectAdminSocket } from '../../realtime/socketClient';
 
@@ -34,7 +34,7 @@ const Layout = () => {
   const handleLogout = async () => {
     try {
       await logoutApi().unwrap();
-    } catch (e) {
+    } catch {
       // ignore
     }
     localStorage.removeItem('token');
@@ -93,6 +93,7 @@ const Layout = () => {
     { name: 'User', icon: User, path: '/user' },
     { name: 'Artist', icon: Artist, path: '/artist' },
     { name: 'Applications', icon: UserCheck, path: '/applications' },
+    { name: 'Moderation', icon: ShieldAlert, path: '/moderation' },
     { name: 'Broadcast', icon: Bell, path: '/broadcast' },
     { name: 'Emails', icon: Mail, path: '/emails' },
     { name: 'Server Logs', icon: Terminal, path: '/logs' },

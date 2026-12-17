@@ -39,6 +39,8 @@ export const adminApi = createApi({
     'BackendLogs',
     'Reviews',
     'Sessions',
+    'Reports',
+    'SupportMessages',
   ],
   endpoints: (builder) => ({
     // Dashboard & Overview
@@ -1167,6 +1169,57 @@ export const adminApi = createApi({
       invalidatesTags: ['Sessions'],
       transformResponse: (res) => res.data,
     }),
+
+    // Moderation Reports & Support Messages
+    getAdminReports: builder.query({
+      query: (params = {}) => {
+        const sp = new URLSearchParams();
+        if (params.status && params.status !== 'all') sp.set('status', params.status);
+        if (params.targetType && params.targetType !== 'all') sp.set('targetType', params.targetType);
+        if (params.search && params.search.trim()) sp.set('search', params.search.trim());
+        if (params.page) sp.set('page', String(params.page));
+        if (params.limit) sp.set('limit', String(params.limit));
+        const qs = sp.toString();
+        return `/admin/reports${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['Reports'],
+      transformResponse: (res) => res.data,
+    }),
+    getAdminReportDetail: builder.query({
+      query: (id) => `/admin/reports/${id}`,
+      providesTags: ['Reports'],
+      transformResponse: (res) => res.data,
+    }),
+    resolveAdminReport: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: `/admin/reports/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Reports', 'Overview', 'AdminMedia', 'Reviews', 'Users', 'Artists', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    getAdminSupportMessages: builder.query({
+      query: (params = {}) => {
+        const sp = new URLSearchParams();
+        if (params.status && params.status !== 'all') sp.set('status', params.status);
+        if (params.search && params.search.trim()) sp.set('search', params.search.trim());
+        if (params.page) sp.set('page', String(params.page));
+        const qs = sp.toString();
+        return `/admin/support-messages${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['SupportMessages'],
+      transformResponse: (res) => res.data,
+    }),
+    updateAdminSupportMessage: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: `/admin/support-messages/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['SupportMessages', 'Overview'],
+      transformResponse: (res) => res.data,
+    }),
   }),
 });
 
@@ -1302,4 +1355,9 @@ export const {
   useChangeAdminPasswordMutation,
   useGetAdminSessionsQuery,
   useRevokeAdminSessionMutation,
+  useGetAdminReportsQuery,
+  useGetAdminReportDetailQuery,
+  useResolveAdminReportMutation,
+  useGetAdminSupportMessagesQuery,
+  useUpdateAdminSupportMessageMutation,
 } = adminApi;

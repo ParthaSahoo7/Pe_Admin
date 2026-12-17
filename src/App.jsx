@@ -29,6 +29,7 @@ import PublicTerms from './pages/PublicTerms';
 import PublicPrivacy from './pages/PublicPrivacy';
 import PublicDeleteAccount from './pages/PublicDeleteAccount';
 import PublicSupport from './pages/PublicSupport';
+import ModerationReports from './pages/ModerationReports';
 
 function App() {
   return (
@@ -64,6 +65,8 @@ function App() {
               <Route path="/artist" element={<Artist />} />
               <Route path="/applications" element={<CreatorApplications />} />
               <Route path="/creator-applications" element={<CreatorApplications />} />
+              <Route path="/moderation" element={<ModerationReports />} />
+              <Route path="/reports" element={<ModerationReports />} />
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/payment" element={<PaymentOrders />} />
               <Route path="/admin" element={<AdminAudit />} />
