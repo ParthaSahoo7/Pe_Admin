@@ -14,6 +14,7 @@ import {
   BarChart3,
   Mail,
   Terminal,
+  ShieldAlert,
 } from 'lucide-react';
 import { useGetOverviewQuery, useGetAuditLogsQuery } from '../store/features/adminApi';
 import Loader from '../components/Loader';
@@ -114,6 +115,15 @@ const Dashboard = () => {
       shadow: 'hover:shadow-teal-500/25',
       link: '/analytics',
       linkText: 'Open Analytics',
+    },
+    {
+      title: 'Open Reports',
+      value: overview?.openReports ?? 0,
+      icon: ShieldAlert,
+      gradient: 'from-[#B91C1C] to-[#7F1D1D]',
+      shadow: 'hover:shadow-red-500/25',
+      link: '/moderation',
+      linkText: 'Investigate Queue',
     },
   ];
 
