@@ -10,7 +10,6 @@ import {
   Shuffle,
   Radio as RadioIcon,
   Headphones,
-  Sparkles,
   Disc,
   ListMusic,
   Eye,
@@ -25,7 +24,6 @@ import defaultRadioImg from "../assets/radio.jpg";
 import { toast } from "react-toastify";
 import {
   useGetRadioStationsQuery,
-  useSeedDefaultRadioStationsMutation,
   useCreateRadioStationMutation,
   useUpdateRadioStationMutation,
   useDeleteRadioStationMutation,
@@ -79,8 +77,6 @@ export default function Radio() {
     limit: 100,
   });
 
-  const [seedDefaultStations, { isLoading: isSeeding }] =
-    useSeedDefaultRadioStationsMutation();
   const [createRadioStation, { isLoading: isCreating }] =
     useCreateRadioStationMutation();
   const [updateRadioStation, { isLoading: isUpdating }] =
@@ -139,9 +135,6 @@ export default function Radio() {
           return g && gStr.includes(g);
         });
       }
-      if (tracks.length === 0) {
-        tracks = allMedia.slice(0, 10);
-      }
 
       const cleanStream = typeof st.streamUrl === "string" ? st.streamUrl.trim() : "";
       const isLiveStream =
@@ -169,16 +162,6 @@ export default function Radio() {
   const currentStationTracks = activeStation?.tracks || [];
   const currentTrack =
     currentStationTracks[currentTrackIndex] || currentStationTracks[0] || null;
-
-  const handleSeedFlagship = async () => {
-    try {
-      const res = await seedDefaultStations().unwrap();
-      toast.success(res?.message || "Synced Music Collision Radio flagship stations!");
-      refetchStations();
-    } catch (err) {
-      toast.error(err?.data?.message || "Failed to sync stations");
-    }
-  };
 
   const handleTuneIn = (station) => {
     setActiveStationId(station._id);
@@ -433,16 +416,6 @@ export default function Radio() {
 
           <button
             type="button"
-            onClick={handleSeedFlagship}
-            disabled={isSeeding}
-            className="flex items-center gap-2 px-3.5 py-2.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white text-xs font-semibold rounded-xl transition-colors"
-          >
-            <Sparkles className="w-4 h-4 text-[#FF725E]" />
-            <span>{isSeeding ? "Syncing..." : "Sync Flagship Stations"}</span>
-          </button>
-
-          <button
-            type="button"
             onClick={openCreateModal}
             className="flex items-center gap-2 px-4 py-2.5 bg-[#FF725E] hover:bg-[#ff5d46] text-white text-xs font-semibold rounded-xl transition-all shadow-lg shadow-[#FF725E]/25"
           >
@@ -630,10 +603,11 @@ export default function Radio() {
           </p>
           <button
             type="button"
-            onClick={handleSeedFlagship}
-            className="px-4 py-2 bg-[#FF725E] text-white rounded-xl text-xs font-semibold"
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#FF725E] hover:bg-[#ff5d46] text-white rounded-xl text-xs font-semibold transition-colors"
           >
-            Initialize Collision Go-Go, Hip-Hop, R&amp;B &amp; Pop Stations
+            <Plus className="w-4 h-4" />
+            <span>Create Station</span>
           </button>
         </div>
       ) : (
