@@ -648,6 +648,22 @@ export const adminApi = createApi({
       invalidatesTags: ['Users', 'Audit'],
       transformResponse: (res) => res.data,
     }),
+    restoreAdminUser: builder.mutation({
+      query: (id) => ({
+        url: `/admin/users/${id}/restore`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Users', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    purgeAdminUser: builder.mutation({
+      query: (id) => ({
+        url: `/admin/users/${id}/purge`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Users', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
 
     // Playlists (Media Library)
     getUserPlaylists: builder.query({
@@ -1215,6 +1231,8 @@ export const {
   useUpdateUserMutation,
   useRevokeUserSessionsMutation,
   useDeleteAdminUserMutation,
+  useRestoreAdminUserMutation,
+  usePurgeAdminUserMutation,
   useGetUserPlaylistsQuery,
   useGetPlaylistByIdQuery,
   useCreatePlaylistMutation,

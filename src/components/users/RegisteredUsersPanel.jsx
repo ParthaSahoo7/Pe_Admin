@@ -26,6 +26,11 @@ import {
 import Loader from '../Loader';
 import ConfirmationModal from '../ConfirmationModal';
 import UserDetailModal from './UserDetailModal';
+import {
+  getDisplayEmail,
+  getDisplayUsername,
+  getUserStatusMeta,
+} from './userStatusHelpers';
 
 function RowAvatar({ src, name }) {
   const [failed, setFailed] = useState(false);
@@ -237,8 +242,21 @@ export default function RegisteredUsersPanel() {
           <div className="text-2xl font-bold font-lexend text-rose-300 mt-2">
             {(summary.bannedUsers ?? 0) + (summary.deactivatedUsers ?? 0)}
           </div>
-          <div className="text-[11px] text-gray-500 mt-0.5">
-            {summary.bannedUsers ?? 0} banned · {summary.deactivatedUsers ?? 0} inactive
+          <div className="text-[11px] text-gray-500 mt-0.5 flex flex-wrap items-center gap-1">
+            <span>
+              {summary.bannedUsers ?? 0} banned · {summary.deactivatedUsers ?? 0} inactive ·
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('deleted');
+                setSortBy('deleted');
+                setPage(1);
+              }}
+              className="text-slate-300 hover:text-[#FF8675] underline underline-offset-2"
+            >
+              {summary.deletedUsers ?? 0} deleted
+            </button>
           </div>
         </div>
       </div>
@@ -288,10 +306,11 @@ export default function RegisteredUsersPanel() {
             }}
             className="bg-[#06080C] border border-gray-800 rounded-xl px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-[#FF725E]"
           >
-            <option value="all">Status: All</option>
+            <option value="all">Status: All (Active &amp; Restricted)</option>
             <option value="active">Status: Active</option>
             <option value="banned">Status: Banned</option>
             <option value="deactivated">Status: Deactivated</option>
+            <option value="deleted">Status: Deleted (30d Retention)</option>
           </select>
 
           <select
@@ -317,6 +336,7 @@ export default function RegisteredUsersPanel() {
           >
             <option value="newest">Sort: Newest</option>
             <option value="oldest">Sort: Oldest</option>
+            <option value="deleted">Sort: Recently Deleted</option>
             <option value="name">Sort: Name (A-Z)</option>
           </select>
         </div>
@@ -379,7 +399,11 @@ export default function RegisteredUsersPanel() {
               <tbody className="divide-y divide-gray-800/70">
                 {users.map((u) => {
                   const fullName = [u.firstName, u.lastName].filter(Boolean).join(' ').trim();
-                  const displayName = fullName || u.username || 'User';
+                  const displayUsername = getDisplayUsername(u);
+                  const displayEmail = getDisplayEmail(u);
+                  const displayName =
+                    fullName || (u.isPiiPurged ? 'Deleted User' : displayUsername) || 'User';
+                  const statusMeta = getUserStatusMeta(u);
                   const isSelf =
                     currentAdminId && String(u._id) === String(currentAdminId);
                   const roleClass = ROLE_BADGE_MAP[u.role] || ROLE_BADGE_MAP.user;
@@ -403,7 +427,7 @@ export default function RegisteredUsersPanel() {
                               )}
                             </div>
                             <div className="text-[11px] text-gray-400 font-mono truncate">
-                              @{u.username || 'user'}
+                              @{displayUsername}
                             </div>
                           </div>
                         </div>
@@ -411,13 +435,15 @@ export default function RegisteredUsersPanel() {
 
                       <td className="py-3.5 px-3">
                         <div className="flex items-center gap-1.5 text-gray-200 max-w-[230px]">
-                          <span className="truncate">{u.email}</span>
+                          <span className="truncate" title={displayEmail}>
+                            {u.isPiiPurged ? 'PII Purged' : displayEmail}
+                          </span>
                           {u.isEmailVerified ? (
                             <CheckCircle2
                               className="w-3.5 h-3.5 text-emerald-400 shrink-0"
                               title="Verified email"
                             />
-                          ) : (
+                          ) : !u.isDeleted ? (
                             <button
                               type="button"
                               onClick={(e) => handleQuickVerifyEmail(u, e)}
@@ -427,7 +453,7 @@ export default function RegisteredUsersPanel() {
                               <AlertCircle className="w-3 h-3" />
                               Verify
                             </button>
-                          )}
+                          ) : null}
                         </div>
                         {(u.phoneNumber || u.countryCode) && (
                           <div className="text-[11px] text-gray-500 mt-0.5">
@@ -440,7 +466,7 @@ export default function RegisteredUsersPanel() {
                         <div className="space-y-1.5">
                           <select
                             value={u.role || 'user'}
-                            disabled={isUpdatingUser || isSelf}
+                            disabled={isUpdatingUser || isSelf || u.isDeleted}
                             onChange={(e) => {
                               const nextRole = e.target.value;
                               if (nextRole !== (u.role || 'user')) {
@@ -485,16 +511,13 @@ export default function RegisteredUsersPanel() {
 
                       <td className="py-3.5 px-3 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-                            u.isBan
-                              ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                              : u.isDeactivated
-                                ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                                : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                          }`}
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusMeta.badgeClass}`}
                         >
-                          {u.isBan ? 'Banned' : u.isDeactivated ? 'Deactivated' : 'Active'}
+                          {statusMeta.label}
                         </span>
+                        {statusMeta.subtitle && (
+                          <div className="text-[10px] text-gray-400 mt-1">{statusMeta.subtitle}</div>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-3 text-gray-400 whitespace-nowrap">
