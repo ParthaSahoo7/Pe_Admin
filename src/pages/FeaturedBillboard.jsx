@@ -39,6 +39,7 @@ import {
 import MediaPreviewModal from "../components/MediaPreviewModal";
 import ConfirmationModal from "../components/ConfirmationModal";
 import ImageCropperModal from "../components/ImageCropperModal";
+import EditorialMerchandisingPanel from "../components/merchandising/EditorialMerchandisingPanel";
 import { toast } from "react-toastify";
 
 const PRESET_BACKGROUNDS = [
@@ -93,10 +94,10 @@ const resolveMediaGenre = (item) => {
 };
 
 export default function FeaturedBillboard() {
-  const { data: banners = [], isLoading, refetch } = useGetHeroBannersQuery();
+  const { data: banners = [], refetch } = useGetHeroBannersQuery();
   const [createHeroBanner, { isLoading: isCreating }] = useCreateHeroBannerMutation();
   const [updateHeroBanner, { isLoading: isUpdating }] = useUpdateHeroBannerMutation();
-  const [deleteHeroBanner, { isLoading: isDeleting }] = useDeleteHeroBannerMutation();
+  const [deleteHeroBanner] = useDeleteHeroBannerMutation();
   const [getBannerImagePresignedUrl] = useGetBannerImagePresignedUrlMutation();
 
   // Published media catalog for linking
@@ -107,6 +108,7 @@ export default function FeaturedBillboard() {
   }, [mediaItems]);
 
   // Carousel Preview State
+  const [cmsTab, setCmsTab] = useState("billboard"); // "billboard" | "merchandising"
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
 
   // Modals
@@ -335,7 +337,7 @@ export default function FeaturedBillboard() {
         isActive: !banner.isActive,
       }).unwrap();
       toast.info(`Billboard ${!banner.isActive ? "activated" : "hidden"}`);
-    } catch (err) {
+    } catch {
       toast.error("Failed to update status");
     }
   };
@@ -352,7 +354,7 @@ export default function FeaturedBillboard() {
         updateHeroBanner({ id: targetBanner._id, order: banner.order ?? currentIndex }),
       ]);
       toast.success("Order updated");
-    } catch (err) {
+    } catch {
       toast.error("Failed to reorder banners");
     }
   };
@@ -386,23 +388,52 @@ export default function FeaturedBillboard() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => refetch()}
-            className="p-2 text-gray-400 hover:text-white rounded-xl bg-gray-900 border border-gray-800 hover:border-gray-700 transition-colors"
-            title="Refresh Banners"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
-          <button
-            onClick={handleOpenCreateModal}
-            className="flex items-center gap-2 px-4 py-2 bg-[#FF725E] hover:bg-[#ff5d46] text-white text-xs sm:text-sm font-semibold rounded-xl transition-all shadow-lg shadow-[#FF725E]/25 hover:scale-[1.02] active:scale-[0.98]"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Create Hero Billboard</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex items-center gap-1 bg-gray-900 p-1 rounded-xl border border-gray-800">
+            <button
+              type="button"
+              onClick={() => setCmsTab("billboard")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                cmsTab === "billboard" ? "bg-[#FF725E] text-white" : "text-gray-400 hover:text-white"
+              }`}
+            >
+              Hero Billboard
+            </button>
+            <button
+              type="button"
+              onClick={() => setCmsTab("merchandising")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                cmsTab === "merchandising" ? "bg-[#FF725E] text-white" : "text-gray-400 hover:text-white"
+              }`}
+            >
+              Pins &amp; Scheduled Drops
+            </button>
+          </div>
+          {cmsTab === "billboard" && (
+            <>
+              <button
+                onClick={() => refetch()}
+                className="p-2 text-gray-400 hover:text-white rounded-xl bg-gray-900 border border-gray-800 hover:border-gray-700 transition-colors"
+                title="Refresh Banners"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
+              <button
+                onClick={handleOpenCreateModal}
+                className="flex items-center gap-2 px-4 py-2 bg-[#FF725E] hover:bg-[#ff5d46] text-white text-xs sm:text-sm font-semibold rounded-xl transition-all shadow-lg shadow-[#FF725E]/25 hover:scale-[1.02] active:scale-[0.98]"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Create Hero Billboard</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
+
+      {cmsTab === "merchandising" ? (
+        <EditorialMerchandisingPanel />
+      ) : (
+        <>
 
       {/* Cinematic Live Preview Billboard (JioHotstar / Netflix Style) */}
       <div className="relative w-full rounded-2xl sm:rounded-3xl overflow-hidden border border-gray-800 bg-gray-950 shadow-2xl mb-10 group/billboard aspect-[16/9] sm:aspect-[21/9] max-h-[500px]">
@@ -1272,6 +1303,8 @@ export default function FeaturedBillboard() {
         onClose={() => setPendingBannerCrop(null)}
         onConfirm={uploadCroppedBannerFile}
       />
+        </>
+      )}
     </div>
   );
 }

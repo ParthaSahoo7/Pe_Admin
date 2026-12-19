@@ -34,6 +34,7 @@ import {
 } from '../store/features/adminApi';
 import Loader from '../components/Loader';
 import SystemDiagnosticsPanel from '../components/settings/SystemDiagnosticsPanel';
+import OpsAlertsSettingsCard from '../components/settings/OpsAlertsSettingsCard';
 import SecurityAccessPanel from '../components/settings/SecurityAccessPanel';
 import EmailRegistryPanel from '../components/settings/EmailRegistryPanel';
 import {
@@ -1091,7 +1092,16 @@ const Settings = () => {
 
             {/* 6. SYSTEM HEALTH & TESTS */}
             {activeCategory === 'diagnostics' && (
-              <SystemDiagnosticsPanel adminEmail={user?.email || ''} />
+              <div className="space-y-6">
+                <OpsAlertsSettingsCard
+                  platformForm={platformForm}
+                  setPlatformForm={setPlatformForm}
+                  onSave={handleSavePlatform}
+                  saving={savingPlatform}
+                  adminEmail={user?.email || ''}
+                />
+                <SystemDiagnosticsPanel adminEmail={user?.email || ''} />
+              </div>
             )}
 
             {/* 7. EMAILS & COVERAGE */}

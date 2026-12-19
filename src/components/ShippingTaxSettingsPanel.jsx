@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Truck, Percent, Save, AlertCircle, Calculator } from 'lucide-react';
+import { Truck, Percent, Save, AlertCircle, Calculator, Sparkles } from 'lucide-react';
 import { toast } from 'react-toastify';
 import {
   useGetStoreSettingsQuery,
@@ -20,11 +20,20 @@ const ShippingTaxSettingsPanel = () => {
     taxLabel: 'Estimated Sales Tax',
     taxMode: 'stripe_tax',
     taxRatePercent: '7.5',
+    subscriberPerksEnabled: false,
+    goldPct: '5',
+    platinumPct: '10',
+    diamondPct: '15',
+    subscriberFreeShipping: false,
+    cartThresholdDollars: '0',
+    cartThresholdPct: '0',
   });
   const [sampleSubtotal, setSampleSubtotal] = useState('50.00');
 
   useEffect(() => {
     if (!settings) return;
+    const auto = settings.autoPromoRules || {};
+    const tier = auto.tierDiscountPercent || {};
     setForm({
       shippingEnabled: Boolean(settings.shippingEnabled),
       shippingLabel: settings.shippingLabel || 'US Standard Shipping',
@@ -34,6 +43,13 @@ const ShippingTaxSettingsPanel = () => {
       taxLabel: settings.taxLabel || 'Estimated Sales Tax',
       taxMode: settings.taxMode === 'flat_rate' ? 'flat_rate' : 'stripe_tax',
       taxRatePercent: String(settings.taxRatePercent ?? 7.5),
+      subscriberPerksEnabled: Boolean(auto.subscriberPerksEnabled),
+      goldPct: String(tier.gold ?? 5),
+      platinumPct: String(tier.platinum ?? 10),
+      diamondPct: String(tier.diamond ?? 15),
+      subscriberFreeShipping: Boolean(auto.subscriberFreeShipping),
+      cartThresholdDollars: ((Number(auto.cartThresholdCents) || 0) / 100).toFixed(2),
+      cartThresholdPct: String(auto.cartThresholdDiscountPercent ?? 0),
     });
   }, [settings]);
 
@@ -62,6 +78,17 @@ const ShippingTaxSettingsPanel = () => {
         taxLabel: form.taxLabel.trim() || 'Estimated Sales Tax',
         taxMode: form.taxMode,
         taxRatePercent: rate,
+        autoPromoRules: {
+          subscriberPerksEnabled: Boolean(form.subscriberPerksEnabled),
+          tierDiscountPercent: {
+            gold: Math.max(0, Math.min(50, Number(form.goldPct) || 0)),
+            platinum: Math.max(0, Math.min(50, Number(form.platinumPct) || 0)),
+            diamond: Math.max(0, Math.min(50, Number(form.diamondPct) || 0)),
+          },
+          subscriberFreeShipping: Boolean(form.subscriberFreeShipping),
+          cartThresholdCents: Math.max(0, Math.round((Number(form.cartThresholdDollars) || 0) * 100)),
+          cartThresholdDiscountPercent: Math.max(0, Math.min(50, Number(form.cartThresholdPct) || 0)),
+        },
       }).unwrap();
       toast.success('Shipping & Sales Tax settings updated across storefront & checkout.');
     } catch (err) {
@@ -247,6 +274,103 @@ const ShippingTaxSettingsPanel = () => {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Automatic Subscriber Merch Perks & Tiered Cart Rules */}
+      <div className="p-6 rounded-2xl bg-gray-950/90 border border-gray-800 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-300 shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-white">Automatic Subscriber Perks &amp; Cart Threshold Rules</h2>
+              <p className="text-xs text-gray-400">
+                Server-side discounts applied automatically at checkout without coupon codes or mobile app changes.
+              </p>
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold">
+            <input
+              type="checkbox"
+              checked={form.subscriberPerksEnabled}
+              onChange={(e) => setForm((p) => ({ ...p, subscriberPerksEnabled: e.target.checked }))}
+              className="w-4 h-4 accent-[#FF725E]"
+            />
+            <span className={form.subscriberPerksEnabled ? 'text-emerald-400' : 'text-gray-400'}>
+              {form.subscriberPerksEnabled ? 'Member Perks On' : 'Member Perks Off'}
+            </span>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs">
+          <div>
+            <label className="block text-gray-400 mb-1">Gold Tier Discount (%)</label>
+            <input
+              type="number"
+              min="0"
+              max="50"
+              value={form.goldPct}
+              onChange={(e) => setForm((p) => ({ ...p, goldPct: e.target.value }))}
+              className="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-2 text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-gray-400 mb-1">Platinum Tier Discount (%)</label>
+            <input
+              type="number"
+              min="0"
+              max="50"
+              value={form.platinumPct}
+              onChange={(e) => setForm((p) => ({ ...p, platinumPct: e.target.value }))}
+              className="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-2 text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-gray-400 mb-1">Diamond Tier Discount (%)</label>
+            <input
+              type="number"
+              min="0"
+              max="50"
+              value={form.diamondPct}
+              onChange={(e) => setForm((p) => ({ ...p, diamondPct: e.target.value }))}
+              className="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-2 text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-gray-400 mb-1">Spend Threshold ($ USD)</label>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={form.cartThresholdDollars}
+              onChange={(e) => setForm((p) => ({ ...p, cartThresholdDollars: e.target.value }))}
+              className="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-2 text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-gray-400 mb-1">Threshold Discount (%)</label>
+            <input
+              type="number"
+              min="0"
+              max="50"
+              value={form.cartThresholdPct}
+              onChange={(e) => setForm((p) => ({ ...p, cartThresholdPct: e.target.value }))}
+              className="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-2 text-white"
+            />
+          </div>
+        </div>
+
+        <label className="inline-flex items-center gap-2 text-xs text-gray-200 cursor-pointer pt-1">
+          <input
+            type="checkbox"
+            checked={form.subscriberFreeShipping}
+            onChange={(e) => setForm((p) => ({ ...p, subscriberFreeShipping: e.target.checked }))}
+            className="w-4 h-4 accent-[#FF725E]"
+          />
+          <span>Grant Free US Standard Shipping automatically to all active paid subscribers</span>
+        </label>
       </div>
 
       {/* Live Mobile Checkout Preview Simulator */}

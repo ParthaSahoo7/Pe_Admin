@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, TrendingUp, Film, Disc3, Users, DollarSign, ShieldCheck, Radio, Download, RefreshCw } from 'lucide-react';
+import { BarChart3, TrendingUp, Film, Disc3, Users, DollarSign, ShieldCheck, Radio, Download, RefreshCw, Landmark } from 'lucide-react';
 import { toast } from 'react-toastify';
 import {
   useGetAnalyticsOverviewQuery,
@@ -10,6 +10,7 @@ import {
   useGetAnalyticsMediaDetailQuery,
   useGetAnalyticsAudienceQuery,
   useGetAnalyticsCommerceQuery,
+  useGetAnalyticsFinanceQuery,
 } from '../store/features/adminApi';
 import MediaPreviewModal from '../components/MediaPreviewModal';
 import OverviewTab from '../components/analytics/OverviewTab';
@@ -19,6 +20,7 @@ import ArtistsTab from '../components/analytics/ArtistsTab';
 import RadioAnalyticsTab from '../components/analytics/RadioAnalyticsTab';
 import AudienceTab from '../components/analytics/AudienceTab';
 import CommerceTab from '../components/analytics/CommerceTab';
+import FinanceTaxTab from '../components/analytics/FinanceTaxTab';
 import { MediaDeepDiveModal, ArtistDeepDiveModal, AlbumDeepDiveModal } from '../components/analytics/AnalyticsModals';
 import { downloadAnalyticsCsv } from '../components/analytics/analyticsFormatters';
 import { subscribeAdminEvent } from '../realtime/socketClient';
@@ -109,6 +111,7 @@ export default function Analytics() {
   }, [activeTab, refetchRadio]);
   const audienceQuery = useGetAnalyticsAudienceQuery({ window: timeWindow });
   const commerceQuery = useGetAnalyticsCommerceQuery({ window: timeWindow });
+  const financeQuery = useGetAnalyticsFinanceQuery({ window: timeWindow });
   const mediaDetailQuery = useGetAnalyticsMediaDetailQuery(inspectMediaId, {
     skip: !inspectMediaId,
   });
@@ -120,7 +123,8 @@ export default function Analytics() {
     artistQuery.isFetching ||
     radioQuery.isFetching ||
     audienceQuery.isFetching ||
-    commerceQuery.isFetching;
+    commerceQuery.isFetching ||
+    financeQuery.isFetching;
 
   const handleRefresh = () => {
     overviewQuery.refetch();
@@ -130,6 +134,7 @@ export default function Analytics() {
     radioQuery.refetch();
     audienceQuery.refetch();
     commerceQuery.refetch();
+    financeQuery.refetch();
   };
 
   const handleExport = async () => {
@@ -142,6 +147,8 @@ export default function Analytics() {
             ? 'artists'
             : activeTab === 'albums'
             ? 'albums'
+            : activeTab === 'finance'
+            ? 'finance'
             : 'media',
         window: timeWindow,
         search:
@@ -185,6 +192,7 @@ export default function Analytics() {
     { id: 'radio', label: 'Radio & Stations', icon: Radio, count: radioQuery.data?.summary?.liveListenersNow },
     { id: 'audience', label: 'Audience & Funnel', icon: ShieldCheck },
     { id: 'commerce', label: 'Commerce & Revenue', icon: DollarSign },
+    { id: 'finance', label: 'Finance & Tax', icon: Landmark },
   ];
 
   return (
@@ -238,7 +246,7 @@ export default function Analytics() {
             <RefreshCw className={`w-4 h-4 ${isAnyFetching ? 'animate-spin text-[#FF725E]' : ''}`} />
           </button>
 
-          {(activeTab === 'content' || activeTab === 'albums' || activeTab === 'artists') && (
+          {(activeTab === 'content' || activeTab === 'albums' || activeTab === 'artists' || activeTab === 'finance') && (
             <button
               onClick={handleExport}
               disabled={exporting}
@@ -386,6 +394,18 @@ export default function Analytics() {
           isLoading={commerceQuery.isLoading}
           error={commerceQuery.error}
           onRetry={commerceQuery.refetch}
+          timeWindow={timeWindow}
+        />
+      )}
+
+      {activeTab === 'finance' && (
+        <FinanceTaxTab
+          financeData={financeQuery.data}
+          isLoading={financeQuery.isLoading}
+          error={financeQuery.error}
+          onRetry={financeQuery.refetch}
+          onExportCsv={handleExport}
+          exporting={exporting}
           timeWindow={timeWindow}
         />
       )}
