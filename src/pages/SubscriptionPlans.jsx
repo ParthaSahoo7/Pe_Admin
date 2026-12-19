@@ -32,6 +32,7 @@ import { toast } from 'react-toastify';
 import { BASE_URL } from '../constant';
 import Loader from '../components/Loader';
 import ConfirmationModal from '../components/ConfirmationModal';
+import ChurnRadarPanel from '../components/subscriptions/ChurnRadarPanel';
 import {
   useGetPlansQuery,
   useCreatePlanMutation,
@@ -604,6 +605,12 @@ const SubscriptionPlans = () => {
       label: 'Billing Transactions',
       icon: Receipt,
       count: txData?.total ?? null,
+    },
+    {
+      id: 'winback',
+      label: 'Win-Back & Grace Radar',
+      icon: AlertTriangle,
+      count: null,
     },
   ];
 
@@ -1767,6 +1774,9 @@ const SubscriptionPlans = () => {
             </div>
           </div>
         )}
+
+        {/* ==================== TAB 4: WIN-BACK & GRACE RADAR ==================== */}
+        {activeTab === 'winback' && <ChurnRadarPanel />}
       </div>
 
       {/* ==================== MODAL: PLAN CREATE / EDIT ==================== */}

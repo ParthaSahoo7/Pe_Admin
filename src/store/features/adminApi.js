@@ -31,6 +31,8 @@ export const adminApi = createApi({
     'Broadcasts',
     'HeroBanners',
     'RadioStations',
+    'Ops',
+    'Merchandising',
     'Coupons',
     'Couriers',
     'StoreSettings',
@@ -156,6 +158,11 @@ export const adminApi = createApi({
     }),
     getAnalyticsCommerce: builder.query({
       query: ({ window = '28d' } = {}) => `/admin/analytics/commerce?window=${window}`,
+      providesTags: ['Orders', 'Coupons', 'Plans'],
+      transformResponse: (res) => res.data,
+    }),
+    getAnalyticsFinance: builder.query({
+      query: ({ window = '28d' } = {}) => `/admin/analytics/finance?window=${window}`,
       providesTags: ['Orders', 'Coupons', 'Plans'],
       transformResponse: (res) => res.data,
     }),
@@ -1220,6 +1227,102 @@ export const adminApi = createApi({
       invalidatesTags: ['SupportMessages', 'Overview'],
       transformResponse: (res) => res.data,
     }),
+
+    // Bulk Store Fulfillment & Inventory Alerts
+    getStoreInventoryAlerts: builder.query({
+      query: () => '/admin/store/inventory-alerts',
+      providesTags: ['Products', 'StoreSettings'],
+      transformResponse: (res) => res.data,
+    }),
+    bulkUpdateStoreStock: builder.mutation({
+      query: (body) => ({
+        url: '/admin/store/bulk-stock',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Products', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+    bulkFulfillOrders: builder.mutation({
+      query: (body) => ({
+        url: '/admin/orders/bulk-fulfill',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Orders', 'Overview', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+
+    getAbandonedCarts: builder.query({
+      query: ({ minIdleHours = 2 } = {}) => `/admin/store/abandoned-carts?minIdleHours=${minIdleHours}`,
+      providesTags: ['Orders', 'StoreSettings'],
+      transformResponse: (res) => res.data,
+    }),
+    sendCartRecovery: builder.mutation({
+      query: ({ cartId, couponCode = '' }) => ({
+        url: `/admin/store/abandoned-carts/${cartId}/recover`,
+        method: 'POST',
+        body: { couponCode },
+      }),
+      invalidatesTags: ['Orders', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+
+    getSubscriptionChurnRadar: builder.query({
+      query: ({ days = 30 } = {}) => `/admin/subscriptions/churn-radar?days=${days}`,
+      providesTags: ['Subscriptions'],
+      transformResponse: (res) => res.data,
+    }),
+    sendSubscriptionWinBack: builder.mutation({
+      query: ({ id, customMessage = '', promoHint = '' }) => ({
+        url: `/admin/subscriptions/${id}/winback`,
+        method: 'POST',
+        body: { customMessage, promoHint },
+      }),
+      invalidatesTags: ['Subscriptions', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+
+    sendTestOpsAlert: builder.mutation({
+      query: () => ({
+        url: '/admin/ops/test-alert',
+        method: 'POST',
+      }),
+      transformResponse: (res) => res.data,
+    }),
+
+    // Automated Ops Jobs & Queue Control
+    getOpsOverview: builder.query({
+      query: () => '/admin/ops/overview',
+      providesTags: ['Ops', 'Users', 'Orders', 'AdminMedia', 'AdminAlbums'],
+      transformResponse: (res) => res.data,
+    }),
+    runOpsJob: builder.mutation({
+      query: (job) => ({
+        url: '/admin/ops/run',
+        method: 'POST',
+        body: { job },
+      }),
+      invalidatesTags: ['Ops', 'Orders', 'Users', 'AdminMedia', 'AdminAlbums', 'Subscriptions', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
+
+    // Dynamic Merchandising & Editorial Controls
+    getMerchandisingOverview: builder.query({
+      query: (search = '') =>
+        `/admin/merchandising${search.trim() ? `?search=${encodeURIComponent(search.trim())}` : ''}`,
+      providesTags: ['Merchandising', 'AdminMedia', 'AdminAlbums', 'Playlists', 'Products'],
+      transformResponse: (res) => res.data,
+    }),
+    updateMerchandisingItem: builder.mutation({
+      query: ({ entityType, id, ...body }) => ({
+        url: `/admin/merchandising/${entityType}/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Merchandising', 'AdminMedia', 'AdminAlbums', 'Playlists', 'Products', 'Ops', 'Audit'],
+      transformResponse: (res) => res.data,
+    }),
   }),
 });
 
@@ -1325,6 +1428,7 @@ export const {
   useGetAnalyticsMediaDetailQuery,
   useGetAnalyticsAudienceQuery,
   useGetAnalyticsCommerceQuery,
+  useGetAnalyticsFinanceQuery,
   useGetHeroBannersQuery,
   useCreateHeroBannerMutation,
   useUpdateHeroBannerMutation,
@@ -1360,4 +1464,16 @@ export const {
   useResolveAdminReportMutation,
   useGetAdminSupportMessagesQuery,
   useUpdateAdminSupportMessageMutation,
+  useGetStoreInventoryAlertsQuery,
+  useBulkUpdateStoreStockMutation,
+  useBulkFulfillOrdersMutation,
+  useGetAbandonedCartsQuery,
+  useSendCartRecoveryMutation,
+  useGetSubscriptionChurnRadarQuery,
+  useSendSubscriptionWinBackMutation,
+  useSendTestOpsAlertMutation,
+  useGetOpsOverviewQuery,
+  useRunOpsJobMutation,
+  useGetMerchandisingOverviewQuery,
+  useUpdateMerchandisingItemMutation,
 } = adminApi;

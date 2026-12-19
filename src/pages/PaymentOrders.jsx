@@ -26,6 +26,8 @@ import {
   Receipt,
   FileText,
   Mail,
+  FileSpreadsheet,
+  ShoppingCart,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { BASE_URL } from '../constant';
@@ -33,6 +35,8 @@ import Loader from '../components/Loader';
 import ConfirmationModal from '../components/ConfirmationModal';
 import CourierIntegrationsPanel from '../components/CourierIntegrationsPanel';
 import ShippingTaxSettingsPanel from '../components/ShippingTaxSettingsPanel';
+import BulkTrackingModal from '../components/store/BulkTrackingModal';
+import AbandonedCartsPanel from '../components/store/AbandonedCartsPanel';
 import {
   useGetOrdersQuery,
   useLazyGetOrderInvoiceQuery,
@@ -113,6 +117,7 @@ const PaymentOrders = () => {
   const [isLoadingInvoice, setIsLoadingInvoice] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [copiedTracking, setCopiedTracking] = useState(false);
+  const [showBulkTracking, setShowBulkTracking] = useState(false);
 
   const enabledCouriers = couriers.filter((c) => c.isEnabled);
   const defaultCourier =
@@ -503,6 +508,18 @@ const PaymentOrders = () => {
               <Sliders className="w-3.5 h-3.5 shrink-0" />
               <span>Shipping & Tax</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('carts')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                activeTab === 'carts'
+                  ? 'bg-[#FF725E] text-white shadow-sm'
+                  : 'text-gray-400 hover:text-white hover:bg-gray-800/60'
+              }`}
+            >
+              <ShoppingCart className="w-3.5 h-3.5 shrink-0" />
+              <span>Abandoned Carts</span>
+            </button>
           </div>
         </div>
 
@@ -510,6 +527,8 @@ const PaymentOrders = () => {
           <CourierIntegrationsPanel />
         ) : activeTab === 'settings' ? (
           <ShippingTaxSettingsPanel />
+        ) : activeTab === 'carts' ? (
+          <AbandonedCartsPanel />
         ) : (
           <div className="space-y-6">
             {/* KPI Stats Bar */}
@@ -587,6 +606,16 @@ const PaymentOrders = () => {
                   </select>
                   <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowBulkTracking(true)}
+                  className="px-3.5 py-2.5 rounded-xl bg-gray-900/90 hover:bg-gray-800 border border-gray-800 text-xs font-semibold text-white flex items-center gap-1.5 whitespace-nowrap"
+                  title="Bulk upload tracking numbers from CSV"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-[#FF725E]" />
+                  <span>Bulk Tracking</span>
+                </button>
 
                 <button
                   type="button"
@@ -1667,6 +1696,11 @@ const PaymentOrders = () => {
         cancelText="Cancel"
         variant="danger"
         isLoading={isRefunding}
+      />
+
+      <BulkTrackingModal
+        isOpen={showBulkTracking}
+        onClose={() => setShowBulkTracking(false)}
       />
     </div>
   );

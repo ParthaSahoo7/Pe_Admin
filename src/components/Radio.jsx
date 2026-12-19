@@ -60,6 +60,8 @@ const EMPTY_FORM = {
   isActive: true,
   order: 1,
   curatedMediaIds: [],
+  autoRotateTracks: false,
+  schedules: [],
 };
 
 export default function Radio() {
@@ -277,6 +279,16 @@ export default function Radio() {
       curatedMediaIds: (station.curatedMediaIds || []).map((m) =>
         typeof m === "object" ? m._id : m
       ),
+      autoRotateTracks: Boolean(station.autoRotateTracks),
+      schedules: Array.isArray(station.schedules)
+        ? station.schedules.map((s) => ({
+            name: s.name || "",
+            badge: s.badge || "",
+            genre: s.genre || "",
+            startHourUtc: Number(s.startHourUtc ?? 0),
+            endHourUtc: Number(s.endHourUtc ?? 6),
+          }))
+        : [],
     });
     setEditingId(station._id);
     setTrackSearch("");
@@ -340,6 +352,8 @@ export default function Radio() {
       isActive: Boolean(formState.isActive),
       order: Number(formState.order) || 1,
       curatedMediaIds: formState.curatedMediaIds,
+      autoRotateTracks: Boolean(formState.autoRotateTracks),
+      schedules: Array.isArray(formState.schedules) ? formState.schedules : [],
     };
 
     try {
@@ -967,6 +981,144 @@ export default function Radio() {
                     <p className="text-[11px] text-gray-500 text-center py-2">No published audio catalog yet</p>
                   )}
                 </div>
+              </div>
+
+              {/* Radio Auto-Rotation & Daypart Schedules */}
+              <div className="bg-gray-950 border border-gray-800 rounded-xl p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2 text-xs text-gray-200 cursor-pointer font-medium">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(formState.autoRotateTracks)}
+                      onChange={(e) =>
+                        setFormState((prev) => ({ ...prev, autoRotateTracks: e.target.checked }))
+                      }
+                      className="rounded bg-gray-900 border-gray-700 accent-[#FF725E]"
+                    />
+                    <span>Auto-Rotate Track Order Hourly</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormState((prev) => ({
+                        ...prev,
+                        schedules: [
+                          ...(prev.schedules || []),
+                          { name: "Morning Show", badge: "MORNING", genre: prev.genre || "pop", startHourUtc: 6, endHourUtc: 12 },
+                        ],
+                      }))
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-[11px] font-semibold text-white"
+                  >
+                    + Add Show Block
+                  </button>
+                </div>
+
+                {(formState.schedules || []).length > 0 && (
+                  <div className="space-y-2">
+                    {formState.schedules.map((block, idx) => (
+                      <div
+                        key={idx}
+                        className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-center bg-gray-900/70 p-2 rounded-lg border border-gray-800 text-xs"
+                      >
+                        <input
+                          type="text"
+                          value={block.name}
+                          onChange={(e) =>
+                            setFormState((prev) => ({
+                              ...prev,
+                              schedules: prev.schedules.map((row, i) =>
+                                i === idx ? { ...row, name: e.target.value } : row
+                              ),
+                            }))
+                          }
+                          placeholder="Show Name"
+                          className="col-span-2 bg-gray-950 border border-gray-800 rounded px-2 py-1 text-white"
+                        />
+                        <input
+                          type="text"
+                          value={block.badge}
+                          onChange={(e) =>
+                            setFormState((prev) => ({
+                              ...prev,
+                              schedules: prev.schedules.map((row, i) =>
+                                i === idx ? { ...row, badge: e.target.value } : row
+                              ),
+                            }))
+                          }
+                          placeholder="Badge"
+                          className="bg-gray-950 border border-gray-800 rounded px-2 py-1 text-white"
+                        />
+                        <select
+                          value={block.genre}
+                          onChange={(e) =>
+                            setFormState((prev) => ({
+                              ...prev,
+                              schedules: prev.schedules.map((row, i) =>
+                                i === idx ? { ...row, genre: e.target.value } : row
+                              ),
+                            }))
+                          }
+                          className="bg-gray-950 border border-gray-800 rounded px-2 py-1 text-white"
+                        >
+                          {GENRE_OPTIONS.map((g) => (
+                            <option key={g.value} value={g.value}>
+                              {g.label}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            min="0"
+                            max="23"
+                            value={block.startHourUtc}
+                            onChange={(e) =>
+                              setFormState((prev) => ({
+                                ...prev,
+                                schedules: prev.schedules.map((row, i) =>
+                                  i === idx ? { ...row, startHourUtc: Number(e.target.value) } : row
+                                ),
+                              }))
+                            }
+                            title="Start UTC Hour (0-23)"
+                            className="w-12 bg-gray-950 border border-gray-800 rounded px-1.5 py-1 text-white text-center"
+                          />
+                          <span className="text-gray-500">–</span>
+                          <input
+                            type="number"
+                            min="0"
+                            max="23"
+                            value={block.endHourUtc}
+                            onChange={(e) =>
+                              setFormState((prev) => ({
+                                ...prev,
+                                schedules: prev.schedules.map((row, i) =>
+                                  i === idx ? { ...row, endHourUtc: Number(e.target.value) } : row
+                                ),
+                              }))
+                            }
+                            title="End UTC Hour (0-23)"
+                            className="w-12 bg-gray-950 border border-gray-800 rounded px-1.5 py-1 text-white text-center"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFormState((prev) => ({
+                              ...prev,
+                              schedules: prev.schedules.filter((_, i) => i !== idx),
+                            }))
+                          }
+                          className="text-rose-400 hover:text-rose-300 text-xs font-semibold text-right"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex justify-end gap-3 pt-3 border-t border-gray-800">

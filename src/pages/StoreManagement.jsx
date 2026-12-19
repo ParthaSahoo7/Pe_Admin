@@ -28,6 +28,7 @@ import { toast } from 'react-toastify';
 import Loader from '../components/Loader';
 import ConfirmationModal from '../components/ConfirmationModal';
 import ReviewModerationPanel from '../components/store/ReviewModerationPanel';
+import InventoryAlertsModal from '../components/store/InventoryAlertsModal';
 import ImageCropperModal from '../components/ImageCropperModal';
 import {
   useGetProductsQuery,
@@ -195,6 +196,7 @@ const StoreManagement = () => {
   const artists = Array.isArray(artistsData) ? artistsData : artistsData?.artists || [];
 
   const [storeTab, setStoreTab] = useState('catalog'); // 'catalog' | 'reviews'
+  const [showInventoryAlerts, setShowInventoryAlerts] = useState(false);
 
   const [createProduct, { isLoading: isCreating }] = useCreateProductMutation();
   const [updateProduct, { isLoading: isUpdating }] = useUpdateProductMutation();
@@ -1685,13 +1687,23 @@ const StoreManagement = () => {
           </div>
 
           {storeTab === 'catalog' && (
-            <button
-              onClick={handleOpenCreate}
-              className="px-5 py-2.5 bg-[#FF725E] hover:bg-[#ff5d46] text-white rounded-xl text-xs font-semibold shadow-lg shadow-[#FF725E]/20 flex items-center justify-center gap-2 transition-all"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add New Product</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setShowInventoryAlerts(true)}
+                className="px-4 py-2.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all"
+              >
+                <AlertTriangle className="w-4 h-4 text-amber-400" />
+                <span>Stock Alerts &amp; CSV</span>
+              </button>
+              <button
+                onClick={handleOpenCreate}
+                className="px-5 py-2.5 bg-[#FF725E] hover:bg-[#ff5d46] text-white rounded-xl text-xs font-semibold shadow-lg shadow-[#FF725E]/20 flex items-center justify-center gap-2 transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add New Product</span>
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -2072,6 +2084,11 @@ const StoreManagement = () => {
           }
         }}
         onConfirmBatch={(croppedFiles) => uploadCroppedBatchForActiveColor(croppedFiles)}
+      />
+
+      <InventoryAlertsModal
+        isOpen={showInventoryAlerts}
+        onClose={() => setShowInventoryAlerts(false)}
       />
     </>
   );

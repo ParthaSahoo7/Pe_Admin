@@ -11,6 +11,11 @@ import {
   Send,
   Activity,
   Terminal,
+  Play,
+  RotateCcw,
+  Trash2,
+  Clock,
+  Webhook,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -20,6 +25,10 @@ import {
   useReconcileAdminMediaMutation,
   useSendTestEmailMutation,
   useSendTestPushMutation,
+  useGetOpsOverviewQuery,
+  useRunOpsJobMutation,
+  useRestoreAdminUserMutation,
+  usePurgeAdminUserMutation,
 } from '../../store/features/adminApi';
 import Loader from '../Loader';
 import { SectionCard } from './SettingsUI';
@@ -41,10 +50,49 @@ function StatusBadge({ ok, labelOk = 'Working', labelBad = 'Needs Check' }) {
 
 export default function SystemDiagnosticsPanel({ adminEmail = '' }) {
   const { data: diag, isLoading, isFetching, refetch } = useGetSystemDiagnosticsQuery();
+  const { data: ops, isFetching: isOpsFetching, refetch: refetchOps } = useGetOpsOverviewQuery();
   const [reconcileMedia, { isLoading: isReconciling }] = useReconcileAdminMediaMutation();
+  const [runOpsJob, { isLoading: isRunningJob }] = useRunOpsJobMutation();
+  const [restoreUser] = useRestoreAdminUserMutation();
+  const [purgeUser] = usePurgeAdminUserMutation();
   const [sendTestEmail, { isLoading: isSendingEmail }] = useSendTestEmailMutation();
   const [sendTestPush, { isLoading: isSendingPush }] = useSendTestPushMutation();
   const [testEmailInput, setTestEmailInput] = useState(adminEmail || '');
+  const [activeJobKey, setActiveJobKey] = useState('');
+
+  const handleRunJob = async (jobKey) => {
+    setActiveJobKey(jobKey);
+    try {
+      const res = await runOpsJob(jobKey).unwrap();
+      toast.success(res?.summary || 'Background job finished.');
+      refetchOps();
+      refetch();
+    } catch (err) {
+      toast.error(err?.data?.message || 'Failed to run background job.');
+    } finally {
+      setActiveJobKey('');
+    }
+  };
+
+  const handleRestoreDeletedUser = async (user) => {
+    try {
+      await restoreUser(user._id).unwrap();
+      toast.success(`Restored ${user.originalEmail || user.username}.`);
+      refetchOps();
+    } catch (err) {
+      toast.error(err?.data?.message || 'Restore failed.');
+    }
+  };
+
+  const handlePurgeDeletedUser = async (user) => {
+    try {
+      await purgeUser(user._id).unwrap();
+      toast.success(`Scrubbed PII for ${user.originalEmail || user.username}.`);
+      refetchOps();
+    } catch (err) {
+      toast.error(err?.data?.message || 'Purge failed.');
+    }
+  };
 
   const handleTestEmail = async (e) => {
     e.preventDefault();
@@ -338,6 +386,137 @@ export default function SystemDiagnosticsPanel({ adminEmail = '' }) {
                     <td className="py-2.5 pr-4 font-mono text-gray-200">{ev.eventId}</td>
                     <td className="py-2.5 text-gray-400">
                       {ev.processedAt ? new Date(ev.processedAt).toLocaleString() : 'N/A'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SectionCard>
+
+      {/* Automated Ops Jobs & Queue Control */}
+      <SectionCard
+        icon={Clock}
+        iconTone="blue"
+        title="Automated Background Jobs & Queues"
+        subtitle="Scheduled server jobs keeping inventory reservations, subscriptions, drops, and 30-day account retention clean."
+        right={
+          <button
+            type="button"
+            onClick={() => refetchOps()}
+            disabled={isOpsFetching}
+            className="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-700 text-xs text-gray-200 inline-flex items-center gap-1.5"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isOpsFetching ? 'animate-spin' : ''}`} />
+            <span>Refresh Ops</span>
+          </button>
+        }
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+          {(ops?.jobs || []).map((job) => (
+            <div
+              key={job.key}
+              className="p-3.5 rounded-xl bg-gray-950 border border-gray-800 flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-bold text-white">{job.label}</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded bg-gray-900 border border-gray-800 text-gray-400">
+                    {job.intervalLabel}
+                  </span>
+                </div>
+                <p className="text-[11px] text-gray-400 mt-1 truncate">
+                  {job.lastSummary || (job.lastRunAt ? `Last ran ${new Date(job.lastRunAt).toLocaleString()}` : 'Scheduled automatically on server')}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isRunningJob && activeJobKey === job.key}
+                onClick={() => handleRunJob(job.key)}
+                className="px-3 py-1.5 rounded-lg bg-[#FF725E]/15 hover:bg-[#FF725E]/25 border border-[#FF725E]/30 text-[#FF8675] text-xs font-semibold inline-flex items-center gap-1 shrink-0"
+              >
+                <Play className="w-3 h-3" />
+                <span>{isRunningJob && activeJobKey === job.key ? 'Running...' : 'Run Now'}</span>
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div className="p-3 rounded-xl bg-gray-950 border border-gray-800">
+            <span className="text-gray-500 block">Stale Orders Due</span>
+            <strong className="text-base text-white font-mono">{ops?.counts?.staleOrdersDue ?? 0}</strong>
+          </div>
+          <div className="p-3 rounded-xl bg-gray-950 border border-gray-800">
+            <span className="text-gray-500 block">Deleted Queue (30d)</span>
+            <strong className="text-base text-white font-mono">{ops?.counts?.pendingPurgeTotal ?? 0}</strong>
+          </div>
+          <div className="p-3 rounded-xl bg-gray-950 border border-gray-800">
+            <span className="text-gray-500 block">Scheduled Drops</span>
+            <strong className="text-base text-white font-mono">{ops?.counts?.scheduledDropsCount ?? 0}</strong>
+          </div>
+          <div className="p-3 rounded-xl bg-gray-950 border border-gray-800">
+            <span className="text-gray-500 block">Store Webhooks</span>
+            <strong className="text-base text-white font-mono">{ops?.counts?.recentWebhooksCount ?? 0}</strong>
+          </div>
+        </div>
+      </SectionCard>
+
+      {/* 30-Day Deleted Account Retention Queue */}
+      <SectionCard
+        icon={Webhook}
+        iconTone="amber"
+        title="30-Day Deleted Account Retention Queue"
+        subtitle="Soft-deleted listener/artist accounts awaiting permanent PII scrub. Restore a returning account or purge PII immediately."
+      >
+        {!ops?.deletedAccountsQueue?.length ? (
+          <p className="text-xs text-gray-500">
+            No deleted accounts are currently in the 30-day retention queue.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-gray-300">
+              <thead className="text-gray-500 uppercase border-b border-gray-800 text-[10px]">
+                <tr>
+                  <th className="py-2 pr-4">Account</th>
+                  <th className="py-2 px-3">Deleted On</th>
+                  <th className="py-2 px-3">Days Left</th>
+                  <th className="py-2 pl-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-800/60">
+                {ops.deletedAccountsQueue.map((u) => (
+                  <tr key={u._id}>
+                    <td className="py-2.5 pr-4">
+                      <div className="font-semibold text-white">{u.originalEmail}</div>
+                      <div className="text-[11px] text-gray-500">@{u.username} · {u.role}</div>
+                    </td>
+                    <td className="py-2.5 px-3 text-gray-400">
+                      {u.deletedAt ? new Date(u.deletedAt).toLocaleDateString() : 'N/A'}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[11px] font-semibold">
+                        {u.daysRemaining}d left
+                      </span>
+                    </td>
+                    <td className="py-2.5 pl-3 text-right space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => handleRestoreDeletedUser(u)}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] font-semibold inline-flex items-center gap-1"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Restore</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handlePurgeDeletedUser(u)}
+                        className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-[11px] font-semibold inline-flex items-center gap-1"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Purge PII</span>
+                      </button>
                     </td>
                   </tr>
                 ))}
